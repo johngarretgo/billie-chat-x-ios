@@ -57,7 +57,16 @@ struct HomeScreenContent: View {
                                     .accessibilityAddTraits(.updatesFrequently)
                             }
                         } header: {
-                            topSection
+                            VStack(spacing: 0) {
+                                if !context.isSearchFieldFocused, context.searchQuery.isEmpty {
+                                    BillieHomeHeader(rooms: context.viewState.visibleRooms,
+                                                     mediaProvider: context.mediaProvider) { roomID in
+                                        context.send(viewAction: .selectRoom(roomIdentifier: roomID))
+                                    }
+                                    .background(Color.compound.bgCanvasDefault)
+                                }
+                                topSection
+                            }
                         }
                     }
                     .roomListSearchable(isEnabled: context.viewState.isRoomListSearchEnabled,
@@ -80,6 +89,7 @@ struct HomeScreenContent: View {
             }
             .onChange(of: context.viewState.visibleRooms) {
                 updateVisibleRange()
+                refreshActiveThreads()
                 
                 // We have been seeing a lot of issues around the room list not updating properly after
                 // rooms shifting around:
@@ -141,6 +151,14 @@ struct HomeScreenContent: View {
     /// Dispatch it with a delay to allow the UI to update and the computations to be correct
     /// Once we move to iOS 17 we should remove all of this and use scroll anchors instead
     /// Update: We're on iOS 26 now and the scroll achors still don't work properly.
+    /// Billie Chat X: keeps the threads shown under recently active chats up to date.
+    private func refreshActiveThreads() {
+        let rooms = context.viewState.visibleRooms.compactMap { room in
+            room.roomID.map { (id: $0, lastMessageDate: room.lastMessageDate) }
+        }
+        Task { await BillieActiveThreads.shared.refresh(rooms: rooms) }
+    }
+    
     private func updateVisibleRange() {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { delayedUpdateVisibleRange() }
     }

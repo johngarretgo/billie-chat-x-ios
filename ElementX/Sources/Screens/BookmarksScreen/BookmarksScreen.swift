@@ -13,8 +13,19 @@ struct BookmarksScreen: View {
     @Environment(\.dismiss) private var dismiss
     
     private let store = BookmarkStore.shared
+    /// Shown inside the Inbox rather than as its own sheet.
+    var isEmbedded = false
     
     var body: some View {
+        if isEmbedded {
+            content
+                .task { await store.reload() }
+        } else {
+            sheet
+        }
+    }
+    
+    private var sheet: some View {
         NavigationStack {
             content
                 .navigationTitle("Bookmarks")

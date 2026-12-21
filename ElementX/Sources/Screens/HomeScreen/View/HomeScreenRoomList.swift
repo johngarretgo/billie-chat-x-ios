@@ -25,12 +25,29 @@ struct HomeScreenRoomList: View {
     
     // Billie Chat X: muted chats are folded into one section at the bottom.
     @AppStorage("billie.mutedChatsExpanded") private var isMutedExpanded = false
+    // Billie Chat X: favourites in their own section on top; long-press its header to hide the section.
+    @AppStorage("billie.favouritesExpanded") private var isFavouritesExpanded = true
+    @AppStorage("billie.favouritesSectionHidden") private var isFavouritesSectionHidden = false
+    private let activeThreads = BillieActiveThreads.shared
     
     private var content: some View {
         let rooms = context.viewState.visibleRooms
-        let unmuted = rooms.filter { !$0.badges.isMuteShown }
+        let showsFavouritesSection = !isFavouritesSectionHidden && context.viewState.selectedSpaceFilter == nil
+        let favourites = showsFavouritesSection ? rooms.filter { $0.isFavourite && !$0.badges.isMuteShown && $0.inviter == nil } : []
+        let unmuted = rooms.filter { !$0.badges.isMuteShown && !(showsFavouritesSection && $0.isFavourite && $0.inviter == nil) }
         let muted = rooms.filter(\.badges.isMuteShown)
         return Group {
+            if !favourites.isEmpty {
+                favouritesHeader(count: favourites.count)
+                if isFavouritesExpanded {
+                    ForEach(favourites) { room in
+                        cell(for: room)
+                    }
+                }
+                if !unmuted.isEmpty {
+                    sectionTitle("Chats")
+                }
+            }
             ForEach(unmuted) { room in
                 cell(for: room)
             }
@@ -43,6 +60,43 @@ struct HomeScreenRoomList: View {
                 }
             }
         }
+    }
+    
+    private func favouritesHeader(count: Int) -> some View {
+        Button {
+            withAnimation(.elementDefault) { isFavouritesExpanded.toggle() }
+        } label: {
+            HStack(spacing: 6) {
+                CompoundIcon(\.favouriteSolid, size: .xSmall, relativeTo: .compound.bodySMSemibold)
+                    .foregroundStyle(Color(red: 0.95, green: 0.72, blue: 0.1))
+                Text("Favorites (\(count))")
+                    .font(.compound.bodySMSemibold)
+                Spacer()
+                CompoundIcon(\.chevronRight, size: .small, relativeTo: .compound.bodySM)
+                    .rotationEffect(.degrees(isFavouritesExpanded ? 90 : 0))
+            }
+            .foregroundStyle(.compound.textSecondary)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 10)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .contextMenu {
+            Button {
+                isFavouritesSectionHidden = true
+            } label: {
+                Label("Hide Favorites section", icon: \.visibilityOff)
+            }
+        }
+    }
+    
+    private func sectionTitle(_ title: String) -> some View {
+        Text(title)
+            .font(.compound.bodySMSemibold)
+            .foregroundStyle(.compound.textSecondary)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 8)
     }
     
     private func mutedHeader(count: Int) -> some View {
@@ -78,10 +132,15 @@ struct HomeScreenRoomList: View {
             case .room:
                 let isSelected = context.viewState.selectedRoomID == room.id
                 
-                HomeScreenRoomCell(room: room,
-                                   isSelected: isSelected,
-                                   mediaProvider: context.mediaProvider,
-                                   action: context.send)
+                VStack(spacing: 0) {
+                    HomeScreenRoomCell(room: room,
+                                       isSelected: isSelected,
+                                       mediaProvider: context.mediaProvider,
+                                       action: context.send)
+                    if let roomID = room.roomID, let threads = activeThreads.threads[roomID], !threads.isEmpty {
+                        BillieActiveThreadRows(roomID: roomID, threads: threads)
+                    }
+                }
                     .simultaneousGesture(TapGesture(count: 2).onEnded {
                         context.send(viewAction: .detachRoom(roomIdentifier: room.id))
                     })

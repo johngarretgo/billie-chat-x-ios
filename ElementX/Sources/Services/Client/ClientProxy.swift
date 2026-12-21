@@ -295,6 +295,10 @@ class ClientProxy: ClientProxyProtocol {
                                        }, accessToken: {
                                            try? accountDataClient.session().accessToken
                                        })
+        BillieAccount.shared.roomProvider = { [weak self] roomID in
+            guard case let .joined(roomProxy) = await self?.roomForIdentifier(roomID) else { return nil }
+            return roomProxy
+        }
         applyBilliePresence()
         NotificationCenter.default.publisher(for: .billiePresenceChanged)
             .sink { [weak self] _ in self?.applyBilliePresence() }

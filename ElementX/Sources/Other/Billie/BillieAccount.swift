@@ -16,6 +16,8 @@ final class BillieAccount {
     private var write: ((String, String) async -> Bool)?
     private var upload: ((String, Data) async -> String?)?
     private var accessToken: (() -> String?)?
+    /// Finds a joined room, for Billie features that need the SDK's decrypted view of it.
+    var roomProvider: ((String) async -> JoinedRoomProxyProtocol?)?
     private(set) var userID: String?
     private(set) var homeserver: String?
 
@@ -34,6 +36,10 @@ final class BillieAccount {
         NotificationCenter.default.post(name: .billieAccountConfigured, object: nil)
     }
 
+    func room(_ roomID: String) async -> JoinedRoomProxyProtocol? {
+        await roomProvider?(roomID)
+    }
+    
     /// The raw JSON of an account data event, if there is one.
     func accountData(_ type: String) async -> String? {
         await read?(type)

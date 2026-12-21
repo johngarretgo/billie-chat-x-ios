@@ -17,6 +17,7 @@ struct HomeScreen: View {
     @ObservedObject var context: HomeScreenViewModel.Context
     
     @State private var scrollViewAdapter = ScrollViewAdapter()
+    @State private var isPresentingInbox = false
     
     @Namespace private var navigationTransitionNamespace
     private enum NavigationTransitionSourceID {
@@ -45,6 +46,12 @@ struct HomeScreen: View {
             .sheet(isPresented: $context.isPresentingMultiAccountAnnouncement) {
                 MultiAccountAnnouncementView(context: context)
                     .onAppear { context.send(viewAction: .multiAccountAnnouncementAppeared) }
+            }
+            .sheet(isPresented: $isPresentingInbox) {
+                BillieInboxScreen(invites: context.viewState.visibleRooms.filter { $0.inviter != nil },
+                                  mediaProvider: context.mediaProvider) { roomID in
+                    context.send(viewAction: .selectRoom(roomIdentifier: roomID))
+                }
             }
             .onAppear { context.send(viewAction: .screenAppeared) }
     }
@@ -77,6 +84,15 @@ struct HomeScreen: View {
             }
         }
         .backportSharedBackgroundVisibility(.hidden)
+        
+        ToolbarItem(placement: .primaryAction) {
+            Button {
+                isPresentingInbox = true
+            } label: {
+                CompoundIcon(\.notifications)
+            }
+            .accessibilityLabel("Inbox")
+        }
         
         ToolbarItem(placement: .primaryAction) {
             if #available(iOS 26, *) {

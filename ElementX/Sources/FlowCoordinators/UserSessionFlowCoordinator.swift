@@ -245,6 +245,14 @@ class UserSessionFlowCoordinator: FlowCoordinatorProtocol {
     }
     
     private func setupObservers() {
+        // Billie Chat X: chats and threads opened from the Inbox, the greeting header and active threads.
+        NotificationCenter.default.publisher(for: .billieOpenRoute)
+            .compactMap(BillieRouter.route(from:))
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] route in self?.handleAppRoute(route, animated: true) }
+            .store(in: &cancellables)
+        BillieSettingsSync.shared.start(appSettings: flowParameters.userSession.userSettings.app)
+        
         chatsTabFlowCoordinator.actionsPublisher
             .sink { [weak self] action in
                 guard let self else { return }

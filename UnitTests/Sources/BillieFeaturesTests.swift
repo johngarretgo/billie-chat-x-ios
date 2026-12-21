@@ -80,4 +80,29 @@ struct BillieFeaturesTests {
         let inserted = diff.runs.filter { $0.foregroundColor == .compound.textSuccessPrimary }.map { String(diff[$0.range].characters) }
         #expect(inserted == ["6 pm"])
     }
+    
+    @Test
+    func greetingFollowsTimeOfDay() {
+        let calendar = Calendar.current
+        let day = calendar.startOfDay(for: .now)
+        #expect(BillieHomeHeader.greeting(at: day.addingTimeInterval(9 * 3600)) == "Good morning")
+        #expect(BillieHomeHeader.greeting(at: day.addingTimeInterval(14 * 3600)) == "Good afternoon")
+        #expect(BillieHomeHeader.greeting(at: day.addingTimeInterval(21 * 3600)) == "Good evening")
+    }
+    
+    @Test
+    func syncedThemeMapsToAppearance() {
+        #expect(BillieSettingsSync.appearance(from: [:]) == .system)
+        #expect(BillieSettingsSync.appearance(from: ["useSystemTheme": true, "themeId": "dark-theme"]) == .system)
+        #expect(BillieSettingsSync.appearance(from: ["useSystemTheme": false, "themeId": "dark-theme"]) == .dark)
+        #expect(BillieSettingsSync.appearance(from: ["useSystemTheme": false, "themeId": "light-theme"]) == .light)
+    }
+    
+    @Test
+    func recentChatsKeepNewestFirst() {
+        BillieRecentChats.record("!a:x")
+        BillieRecentChats.record("!b:x")
+        BillieRecentChats.record("!a:x")
+        #expect(Array(BillieRecentChats.ids.prefix(2)) == ["!a:x", "!b:x"])
+    }
 }

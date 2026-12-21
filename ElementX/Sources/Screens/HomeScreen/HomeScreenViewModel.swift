@@ -206,6 +206,7 @@ class HomeScreenViewModel: HomeScreenViewModelType, HomeScreenViewModelProtocol 
     override func process(viewAction: HomeScreenViewAction) {
         switch viewAction {
         case .selectRoom(let roomIdentifier):
+            BillieRecentChats.record(roomIdentifier)
             actionsSubject.send(.presentRoom(roomIdentifier: roomIdentifier))
         case .detachRoom(let roomIdentifier):
             actionsSubject.send(.detachRoom(roomIdentifier: roomIdentifier))
