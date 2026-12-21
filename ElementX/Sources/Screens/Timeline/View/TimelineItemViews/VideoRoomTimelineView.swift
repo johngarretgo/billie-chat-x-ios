@@ -22,7 +22,7 @@ struct VideoRoomTimelineView: View {
     var body: some View {
         TimelineStyler(timelineItem: timelineItem) {
             // The caption sits 8pts below the content scanner failure placeholder, 4pts below the media.
-            VStack(alignment: .leading, spacing: contentScanningFailure == nil ? 4 : 8) {
+            BillieMediaCaptionLayout(spacing: contentScanningFailure == nil ? 4 : 8) {
                 ContentScanningView(contentScannerService: context?.contentScannerService,
                                     mediaSource: timelineItem.content.videoInfo.source,
                                     thumbnailSource: timelineItem.content.thumbnailSource) {

@@ -80,7 +80,6 @@ struct TimelineItemBubbledStylerView<Content: View>: View {
             }
         }
         .padding(EdgeInsets(top: 1, leading: 8, bottom: 1, trailing: 8))
-        .highlightedTimelineItem(isFocussed)
         .overlay { selectionOverlay }
         .animation(.elementDefault.disabledDuringTests(), value: isMessageSelectionActive)
         .onPreferenceChange(ContentScanningFailurePreferenceKey.self) { contentScanningFailure = $0 }
@@ -369,6 +368,14 @@ struct TimelineItemBubbledStylerView<Content: View>: View {
                               insets: isCompact && !hasContentScanningFailure ? timelineItem.compactInsets : timelineItem.bubbleInsets(hasContentScanningFailure: hasContentScanningFailure),
                               color: hasContentScanningFailure ? .compound.bgCriticalSubtle : (isCompact ? timelineItem.compactBackgroundColor : timelineItem.bubbleBackgroundColor),
                               borderColor: hasContentScanningFailure ? .compound.borderCriticalSubtle : nil)
+            // Billie Chat X: the jumped-to message gets an outline, not a fill across the whole row.
+            .overlay {
+                if isFocussed {
+                    RoundedRectangle(cornerRadius: 12)
+                        .inset(by: -2)
+                        .stroke(Color.compound.borderAccentSubtle, lineWidth: 2)
+                }
+            }
     }
     
     var contentWithReply: some View {
