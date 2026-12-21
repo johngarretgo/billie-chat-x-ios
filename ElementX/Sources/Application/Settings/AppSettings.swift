@@ -148,7 +148,7 @@ final nonisolated class AppSettings: @unchecked Sendable {
     /// A URL where users can go read more about the app.
     private(set) var websiteURL: URL = "https://billiechat.com"
     /// A URL that contains the app's logo that may be used when showing content in a web view.
-    private(set) var logoURL: URL = "https://billiechat.com/logo-192.png"
+    private(set) var logoURL: URL = "https://billiechat.com/billie-chat-x-logo.png"
     /// A URL that contains that app's copyright notice.
     private(set) var copyrightURL: URL = "https://billiechat.com"
     /// A URL that contains the app's Terms of use.
