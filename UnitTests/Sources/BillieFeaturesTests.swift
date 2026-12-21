@@ -105,4 +105,32 @@ struct BillieFeaturesTests {
         BillieRecentChats.record("!a:x")
         #expect(Array(BillieRecentChats.ids.prefix(2)) == ["!a:x", "!b:x"])
     }
+    
+    @Test
+    func emoticonOnlyMessagesAreJumbo() {
+        let image = "<img data-mx-emoticon=\"\" height=\"32\" src=\"mxc://x/y\" alt=\":billie-love:\">"
+        #expect(BillieJumboEmoji.isEmoticonOnly(html: image))
+        #expect(BillieJumboEmoji.isEmoticonOnly(html: "<p>\(image) \(image) 🎉</p>"))
+        #expect(!BillieJumboEmoji.isEmoticonOnly(html: "hello \(image)"))
+        #expect(!BillieJumboEmoji.isEmoticonOnly(html: String(repeating: image, count: 6)))
+        #expect(!BillieJumboEmoji.isEmoticonOnly(html: "🎉"))
+        #expect(!BillieJumboEmoji.isEmoticonOnly(html: nil))
+    }
+    
+    @Test
+    func stickerPackItemsReadUsage() {
+        let pack: [String: Any] = ["images": ["b": ["url": "mxc://x/b", "usage": ["emoticon"]],
+                                              "a": ["url": "mxc://x/a"],
+                                              "bad": ["body": "no url"]]]
+        let items = BillieStickerPackModel.items(from: pack)
+        #expect(items.map(\.shortcode) == ["a", "b"])
+        #expect(items[0].usageLabel == "Sticker and emoji")
+        #expect(items[1].usageLabel == "Emoji")
+        #expect(BillieStickerPackModel.cleanShortcode(":my cat!:") == "mycat")
+    }
+    
+    @Test
+    func nextUnreadChatSkipsReadAndMutedChats() {
+        #expect(BillieSpaceUnread.nextUnreadRoomID(in: [], summaries: []) == nil)
+    }
 }

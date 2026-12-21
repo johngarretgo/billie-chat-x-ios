@@ -13,6 +13,7 @@ import SwiftUI
 struct SettingsScreen: View {
     @Bindable var context: SettingsScreenViewModel.Context
     @State private var isShowingBookmarks = false
+    @State private var isShowingStickerPack = false
     
     var body: some View {
         Form {
@@ -30,6 +31,7 @@ struct SettingsScreen: View {
         }
         .compoundList()
         .sheet(isPresented: $isShowingBookmarks) { BookmarksScreen() }
+        .sheet(isPresented: $isShowingStickerPack) { BillieStickerPackScreen(mediaProvider: context.mediaProvider) }
         .navigationTitle(L10n.commonSettings)
         .navigationBarTitleDisplayMode(.inline)
         .toolbarVisibility(context.viewState.navigationBarVisibility, for: .navigationBar)
@@ -123,6 +125,9 @@ struct SettingsScreen: View {
             
             ListRow(label: .default(title: "Bookmarks", icon: \.favourite),
                     kind: .navigationLink { isShowingBookmarks = true })
+            
+            ListRow(label: .default(title: "My stickers & emoji", icon: \.sticker),
+                    kind: .navigationLink { isShowingStickerPack = true })
             
             ListRow(label: .default(title: L10n.screenNotificationSettingsTitle,
                                     icon: \.notifications),

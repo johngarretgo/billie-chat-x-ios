@@ -15,6 +15,7 @@ class SpacesScreenViewModel: SpacesScreenViewModelType, SpacesScreenViewModelPro
     private let spaceServiceProxy: SpaceServiceProxyProtocol
     private let userSettings: UserSettings
     private let userIndicatorController: UserIndicatorControllerProtocol
+    private let staticRoomSummaryProvider: StaticRoomSummaryProviderProtocol
     
     private let actionsSubject: PassthroughSubject<SpacesScreenViewModelAction, Never> = .init()
     var actionsPublisher: AnyPublisher<SpacesScreenViewModelAction, Never> {
@@ -28,6 +29,7 @@ class SpacesScreenViewModel: SpacesScreenViewModelType, SpacesScreenViewModelPro
         spaceServiceProxy = userSession.clientProxy.spaceService
         userSettings = userSession.userSettings
         self.userIndicatorController = userIndicatorController
+        staticRoomSummaryProvider = userSession.clientProxy.staticRoomSummaryProvider
         
         super.init(initialViewState: SpacesScreenViewState(userProfile: userSession.clientProxy.userProfilePublisher.value,
                                                            topLevelSpaces: spaceServiceProxy.topLevelSpacesPublisher.value),
@@ -50,6 +52,15 @@ class SpacesScreenViewModel: SpacesScreenViewModelType, SpacesScreenViewModelPro
         availableSessionsPublisher
             .weakAssign(to: \.state.availableSessions, on: self)
             .store(in: &cancellables)
+        
+        spaceServiceProxy.spaceFilterPublisher
+            .combineLatest(staticRoomSummaryProvider.roomListPublisher)
+            .throttle(for: .seconds(1), scheduler: DispatchQueue.main, latest: true)
+            .map { filters, summaries in
+                Dictionary(filters.filter { $0.level == 0 }.map { ($0.room.id, BillieSpaceUnread.unreadCount(in: $0.descendants, summaries: summaries)) }) { first, _ in first }
+            }
+            .weakAssign(to: \.state.unreadCounts, on: self)
+            .store(in: &cancellables)
     }
     
     // MARK: - Public
@@ -69,6 +80,13 @@ class SpacesScreenViewModel: SpacesScreenViewModelType, SpacesScreenViewModelPro
             actionsSubject.send(.switchAccount(userID: userID))
         case .createSpace:
             actionsSubject.send(.showCreateSpace)
+        case .openNextUnread(let spaceID):
+            let descendants = spaceServiceProxy.spaceFilterPublisher.value.first { $0.room.id == spaceID }?.descendants ?? []
+            if let roomID = BillieSpaceUnread.nextUnreadRoomID(in: descendants, summaries: staticRoomSummaryProvider.roomListPublisher.value) {
+                BillieRouter.open(.room(roomID: roomID, via: []))
+            } else {
+                userIndicatorController.submitIndicator(UserIndicator(title: "No unread chats in this space"))
+            }
         }
     }
     

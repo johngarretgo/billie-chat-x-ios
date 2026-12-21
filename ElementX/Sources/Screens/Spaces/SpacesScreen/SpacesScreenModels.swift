@@ -21,10 +21,13 @@ struct SpacesScreenViewState: BindableState {
     
     var topLevelSpaces: [SpaceServiceRoom]
     var selectedSpaceID: String?
+    /// Billie Chat X: unread chats per top-level space.
+    var unreadCounts: [String: Int] = [:]
 }
 
 enum SpacesScreenViewAction {
     case spaceAction(SpaceRoomCell.Action)
     case avatarAction(AvatarSettingsButton.Action)
     case createSpace
+    case openNextUnread(spaceID: String)
 }

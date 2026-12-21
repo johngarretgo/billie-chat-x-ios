@@ -24,6 +24,12 @@ final nonisolated class EmoticonTextAttachment: NSTextAttachment {
         lineHeight = font.lineHeight
     }
     
+    /// Billie Chat X: draws the emoticon at the size of the given font, for messages that are only emoji.
+    func resize(for font: UIFont) {
+        descender = font.descender
+        lineHeight = font.lineHeight
+    }
+    
     override func attachmentBounds(for textContainer: NSTextContainer?, proposedLineFragment lineFrag: CGRect, glyphPosition position: CGPoint, characterIndex charIndex: Int) -> CGRect {
         CGRect(x: 0, y: descender, width: lineHeight, height: lineHeight)
     }

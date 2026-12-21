@@ -1321,6 +1321,12 @@
                   ],
                 }, {
                   "kind": "group",
+                  "path": "BillieStickerPackScreen",
+                  "children": [
+                    { "path": "BillieStickerPackScreen.swift", "target-membership": [ "ElementX/compile-sources" ] },
+                  ],
+                }, {
+                  "kind": "group",
                   "path": "BlockedUsersScreen",
                   "children": [
                     { "path": "BlockedUsersScreenCoordinator.swift", "target-membership": [ "ElementX/compile-sources" ] },
@@ -2946,6 +2952,7 @@
                     { "path": "BillieRecentStickers.swift", "target-membership": [ "ElementX/compile-sources" ] },
                     { "path": "BillieRouter.swift", "target-membership": [ "ElementX/compile-sources" ] },
                     { "path": "BillieSettingsSync.swift", "target-membership": [ "ElementX/compile-sources" ] },
+                    { "path": "BillieSpaces.swift", "target-membership": [ "ElementX/compile-sources" ] },
                     { "path": "BillieThreadNames.swift", "target-membership": [ "ElementX/compile-sources" ] },
                     { "path": "Emoticons.swift", "target-membership": [ "ElementX/compile-sources" ] },
                   ],
@@ -5611,7 +5618,7 @@
     "CLASSIC_APP_KEYCHAIN_ACCESS_GROUP_IDENTIFIER": "$(DEVELOPMENT_TEAM).im.vector.app.keychain.shared",
     "CLASSIC_APP_KEYCHAIN_SERVICE_IDENTIFIER": "im.vector.app.encryption-manager-service",
     "COPY_PHASE_STRIP": "NO",
-    "CURRENT_PROJECT_VERSION": "8",
+    "CURRENT_PROJECT_VERSION": "9",
     "DEBUG_INFORMATION_FORMAT[config=Debug]": "dwarf",
     "DEBUG_INFORMATION_FORMAT[config=Release]": "dwarf-with-dsym",
     "DEVELOPMENT_TEAM": "DBJ7NGX7H7",

@@ -93,6 +93,32 @@ final class BillieCustomEmoji {
 }
 
 /// A custom emoji drawn from the app bundle (Billie) or the homeserver (packs).
+nonisolated enum BillieJumboEmoji {
+    private static let maximumCount = 5
+    
+    /// True when formatted HTML holds 1–5 custom emoticons and nothing else but whitespace or normal emoji.
+    static func isEmoticonOnly(html: String?) -> Bool {
+        guard let html else { return false }
+        let imagePattern = /<img\b[^>]*data-mx-emoticon[^>]*>/
+        let count = html.matches(of: imagePattern).count
+        guard count > 0, count <= maximumCount else { return false }
+        let remainder = html
+            .replacing(imagePattern, with: "")
+            .replacing(/<\/?(p|span|br)\b[^>]*>/, with: "")
+            .replacingOccurrences(of: "&nbsp;", with: " ")
+        let emoji = remainder.filter { !$0.isWhitespace }
+        return emoji.count + count <= maximumCount && emoji.allSatisfy { $0.unicodeScalars.contains { $0.properties.isEmojiPresentation } }
+    }
+    
+    /// Enlarges every custom emoticon in a message to the jumbo emoji size.
+    static func enlarge(_ attributedString: AttributedString) {
+        let font = UIFont.systemFont(ofSize: 48)
+        for run in attributedString.runs {
+            (run.uiKit.attachment as? EmoticonTextAttachment)?.resize(for: font)
+        }
+    }
+}
+
 struct BillieCustomEmojiImage: View {
     let entry: BillieCustomEmoji.Entry
     let mediaProvider: MediaProviderProtocol?

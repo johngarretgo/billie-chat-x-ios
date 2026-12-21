@@ -203,7 +203,7 @@ nonisolated struct RoomTimelineItemFactory: RoomTimelineItemFactoryProtocol {
                              isOutgoing: isOutgoing,
                              isEditable: eventItemProxy.isEditable,
                              canBeRepliedTo: eventItemProxy.canBeRepliedTo,
-                             shouldBoost: eventItemProxy.shouldBoost,
+                             shouldBoost: eventItemProxy.shouldBoost || isJumboEmoticonMessage(textMessageContent),
                              sender: eventItemProxy.sender,
                              content: buildTextTimelineItemContent(textMessageContent),
                              properties: .init(replyDetails: buildTimelineItemReplyDetails(messageLikeContent.inReplyTo),
@@ -637,9 +637,16 @@ nonisolated struct RoomTimelineItemFactory: RoomTimelineItemFactoryProtocol {
     
     // MARK: - Message events content
     
+    private func isJumboEmoticonMessage(_ messageContent: TextMessageContent) -> Bool {
+        messageContent.formatted?.format == .html && BillieJumboEmoji.isEmoticonOnly(html: messageContent.formatted?.body)
+    }
+    
     private func buildTextTimelineItemContent(_ messageContent: TextMessageContent) -> TextRoomTimelineItemContent {
         let htmlBody = messageContent.formatted?.format == .html ? messageContent.formatted?.body : nil
         let formattedBody = (htmlBody != nil ? attributedStringBuilder.fromHTML(htmlBody) : attributedStringBuilder.fromPlain(messageContent.body))
+        if let formattedBody, isJumboEmoticonMessage(messageContent) {
+            BillieJumboEmoji.enlarge(formattedBody)
+        }
         
         return .init(body: messageContent.body, formattedBody: formattedBody, formattedBodyHTMLString: htmlBody)
     }

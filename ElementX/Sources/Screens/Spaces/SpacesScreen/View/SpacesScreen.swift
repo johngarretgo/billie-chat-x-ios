@@ -11,6 +11,8 @@ import SwiftUI
 
 struct SpacesScreen: View {
     @Bindable var context: SpacesScreenViewModel.Context
+    @State private var hiddenSpaces = BillieHiddenSpaces.shared
+    @State private var isShowingHiddenSpaces = false
     
     var body: some View {
         mainContent
@@ -82,11 +84,77 @@ struct SpacesScreen: View {
     }
     
     private var spaces: some View {
-        ForEach(context.viewState.topLevelSpaces, id: \.id) { spaceServiceRoom in
-            SpaceRoomCell(spaceServiceRoom: spaceServiceRoom,
-                          isSelected: spaceServiceRoom.id == context.viewState.selectedSpaceID,
-                          mediaProvider: context.mediaProvider) { action in
-                context.send(viewAction: .spaceAction(action))
+        let shown = context.viewState.topLevelSpaces.filter { !hiddenSpaces.ids.contains($0.id) }
+        let hidden = context.viewState.topLevelSpaces.filter { hiddenSpaces.ids.contains($0.id) }
+        return Group {
+            ForEach(shown, id: \.id) { spaceServiceRoom in
+                spaceCell(spaceServiceRoom, isHidden: false)
+            }
+            if !hidden.isEmpty {
+                Button {
+                    withAnimation(.elementDefault) { isShowingHiddenSpaces.toggle() }
+                } label: {
+                    HStack {
+                        Text("Hidden spaces (\(hidden.count))")
+                            .font(.compound.bodySMSemibold)
+                        Spacer()
+                        CompoundIcon(\.chevronRight, size: .small, relativeTo: .compound.bodySM)
+                            .rotationEffect(.degrees(isShowingHiddenSpaces ? 90 : 0))
+                    }
+                    .foregroundStyle(.compound.textSecondary)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 12)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                if isShowingHiddenSpaces {
+                    ForEach(hidden, id: \.id) { spaceServiceRoom in
+                        spaceCell(spaceServiceRoom, isHidden: true)
+                    }
+                }
+            }
+        }
+        .task { await hiddenSpaces.load() }
+    }
+    
+    private func spaceCell(_ spaceServiceRoom: SpaceServiceRoom, isHidden: Bool) -> some View {
+        let unread = context.viewState.unreadCounts[spaceServiceRoom.id] ?? 0
+        return SpaceRoomCell(spaceServiceRoom: spaceServiceRoom,
+                             isSelected: spaceServiceRoom.id == context.viewState.selectedSpaceID,
+                             mediaProvider: context.mediaProvider) { action in
+            context.send(viewAction: .spaceAction(action))
+        }
+        .overlay(alignment: .trailing) {
+            if unread > 0 {
+                Button {
+                    context.send(viewAction: .openNextUnread(spaceID: spaceServiceRoom.id))
+                } label: {
+                    Text("\(unread)")
+                        .font(.compound.bodyXSSemibold)
+                        .foregroundStyle(.compound.textOnSolidPrimary)
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 2)
+                        .background(Capsule().fill(Color.compound.iconAccentPrimary))
+                }
+                .buttonStyle(.plain)
+                .padding(.trailing, 44)
+                .accessibilityLabel("Open next unread chat")
+            }
+        }
+        .contextMenu {
+            Button {
+                context.send(viewAction: .openNextUnread(spaceID: spaceServiceRoom.id))
+            } label: {
+                Label("Open next unread", icon: \.markAsUnread)
+            }
+            Button {
+                Task { await hiddenSpaces.setHidden(!isHidden, spaceID: spaceServiceRoom.id) }
+            } label: {
+                if isHidden {
+                    Label("Show space", icon: \.visibilityOn)
+                } else {
+                    Label("Hide space", icon: \.visibilityOff)
+                }
             }
         }
     }
