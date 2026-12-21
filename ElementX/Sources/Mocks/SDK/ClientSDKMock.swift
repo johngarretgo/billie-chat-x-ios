@@ -62,6 +62,7 @@ nonisolated extension ClientSDKMock {
         
         userIdReturnValue = configuration.userID
         totalUnreadNotificationsReturnValue = 0
+        roomsReturnValue = [] // Billie Chat X: read by BillieDirectCalls when a session starts.
         deviceIdReturnValue = configuration.deviceID
         sessionReturnValue = configuration.session
         let httpClient = HttpClientSDKMock()

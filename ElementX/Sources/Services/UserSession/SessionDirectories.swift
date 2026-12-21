@@ -20,6 +20,28 @@ nonisolated struct SessionDirectories: Hashable, Codable {
         cacheDirectory.path(percentEncoded: false)
     }
     
+    /// The message search index, kept in the app's own container instead of the shared App Group.
+    ///
+    // Billie Chat X: the index writer keeps a file lock while it works, and iOS kills an app that is
+    // suspended holding a lock in a shared container (0xdead10cc, seen on build 16). Only the app uses the index.
+    var searchIndexDirectory: URL {
+        URL.applicationSupportDirectory
+            .appending(path: "SearchIndex", directoryHint: .isDirectory)
+            .appending(path: dataDirectory.lastPathComponent, directoryHint: .isDirectory)
+    }
+    
+    /// Creates the search index directory if needed and returns its path.
+    func prepareSearchIndexPath() -> String {
+        var directory = searchIndexDirectory
+        if !FileManager.default.directoryExists(at: directory) {
+            try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            var values = URLResourceValues()
+            values.isExcludedFromBackup = true
+            try? directory.setResourceValues(values)
+        }
+        return directory.path(percentEncoded: false)
+    }
+    
     // MARK: Data Management
     
     /// Removes the directories from disk if they have been created.
@@ -40,6 +62,10 @@ nonisolated struct SessionDirectories: Hashable, Codable {
         } catch {
             MXLog.error("Failed deleting the session caches: \(error)")
             throw error
+        }
+        
+        if FileManager.default.directoryExists(at: searchIndexDirectory) {
+            try? FileManager.default.removeItem(at: searchIndexDirectory)
         }
     }
     

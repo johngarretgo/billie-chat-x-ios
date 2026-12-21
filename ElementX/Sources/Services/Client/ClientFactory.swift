@@ -34,7 +34,7 @@ nonisolated struct ClientFactory: ClientFactoryProtocol {
             .enableAutomaticBackPagination(enableAutomaticBackPagination: true)
             .sqliteStore(config: .init(dataPath: sessionDirectories.dataPath, cachePath: sessionDirectories.cachePath)
                 .highEntropyPassphrase(passphrase: passphrase, base64Variant: .padded))
-            .withSearchIndexStore(path: sessionDirectories.dataPath,
+            .withSearchIndexStore(path: sessionDirectories.prepareSearchIndexPath(),
                                   key: passphrase.base64EncodedString())
             .serverNameOrHomeserverUrl(serverNameOrUrl: serverNameOrBaseURL)
         
@@ -73,7 +73,7 @@ nonisolated struct ClientFactory: ClientFactoryProtocol {
             .sqliteStore(config: .init(dataPath: credentials.restorationToken.sessionDirectories.dataPath,
                                        cachePath: credentials.restorationToken.sessionDirectories.cachePath)
                     .highEntropyPassphrase(passphrase: credentials.restorationToken.passphrase, base64Variant: .padded))
-            .withSearchIndexStore(path: credentials.restorationToken.sessionDirectories.dataPath,
+            .withSearchIndexStore(path: credentials.restorationToken.sessionDirectories.prepareSearchIndexPath(),
                                   key: credentials.restorationToken.passphrase.base64EncodedString())
             .homeserverUrl(url: homeserverURL)
         
