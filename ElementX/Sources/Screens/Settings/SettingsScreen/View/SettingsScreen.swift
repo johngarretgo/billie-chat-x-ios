@@ -14,6 +14,7 @@ struct SettingsScreen: View {
     @Bindable var context: SettingsScreenViewModel.Context
     @State private var isShowingBookmarks = false
     @State private var isShowingStickerPack = false
+    @State private var isShowingCrashReports = false
     
     var body: some View {
         Form {
@@ -32,6 +33,7 @@ struct SettingsScreen: View {
         .compoundList()
         .sheet(isPresented: $isShowingBookmarks) { BookmarksScreen() }
         .sheet(isPresented: $isShowingStickerPack) { BillieStickerPackScreen(mediaProvider: context.mediaProvider) }
+        .sheet(isPresented: $isShowingCrashReports) { BillieCrashReportsScreen() }
         .navigationTitle(L10n.commonSettings)
         .navigationBarTitleDisplayMode(.inline)
         .toolbarVisibility(context.viewState.navigationBarVisibility, for: .navigationBar)
@@ -161,6 +163,9 @@ struct SettingsScreen: View {
                         })
                         .accessibilityIdentifier(A11yIdentifiers.settingsScreen.reportBug)
             }
+            
+            ListRow(label: .default(title: "Crash reports", icon: \.chatProblem),
+                    kind: .navigationLink { isShowingCrashReports = true })
         } header: {
             Text(L10n.commonAccountSettings)
                 .compoundListSectionHeader()

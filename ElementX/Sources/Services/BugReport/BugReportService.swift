@@ -65,7 +65,10 @@ class BugReportService: NSObject, BugReportServiceProtocol {
             params.append(.init(key: "device_keys", type: .text(value: compactKeys)))
         }
         
-        if let crashEventID = lastCrashEventIDSubject.value {
+        if let crashEventID = lastCrashEventIDSubject.value, crashEventID.hasPrefix("billie:") {
+            params.append(MultipartFormData(key: "crash_report", type: .text(value: "Billie crash report attached: \(crashEventID.dropFirst(7))")))
+            bugReport.githubLabels.append("crash")
+        } else if let crashEventID = lastCrashEventIDSubject.value {
             params.append(MultipartFormData(key: "crash_report", type: .text(value: "<https://sentry.tools.element.io/organizations/element/issues/?project=44&query=\(crashEventID)>")))
             bugReport.githubLabels.append("crash")
         }

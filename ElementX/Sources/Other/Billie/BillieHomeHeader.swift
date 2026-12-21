@@ -76,15 +76,11 @@ struct BillieHomeHeader: View {
             if room.inviter != nil {
                 return !invites.dismissedIDs.contains(roomID)
             }
-            return room.badges.isDotShown && !room.badges.isMuteShown
+            // Like Element X's bold rows: mentions-only chats count only for a mention.
+            return room.isHighlighted
         }
         .prefix(20)
         .map(\.self)
-    }
-
-    private var recentRooms: [HomeScreenRoom] {
-        let byID = Dictionary(rooms.compactMap { room in room.roomID.map { ($0, room) } }) { first, _ in first }
-        return BillieRecentChats.ids.compactMap { byID[$0] }.filter { $0.inviter == nil }.prefix(10).map(\.self)
     }
 
     var body: some View {
@@ -116,9 +112,6 @@ struct BillieHomeHeader: View {
             if !isHidden {
                 if !trayRooms.isEmpty {
                     row(title: "Unread", rooms: trayRooms)
-                }
-                if !recentRooms.isEmpty {
-                    row(title: "Recents", rooms: recentRooms)
                 }
             }
         }

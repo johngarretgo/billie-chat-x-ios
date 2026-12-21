@@ -378,10 +378,12 @@ class RootFlowCoordinator: FlowCoordinatorProtocol {
                 startAuthenticationFlow(isAddingAccount: isAddingAccount)
             case (.initial, .startUserSession, .userSessionFlow):
                 startUserSessionFlow(isAppLaunch: true, isNewLogin: false)
+                clearStaleThreadCacheOnce()
             case (.authenticationFlow, .startUserSession, .userSessionFlow):
                 authenticationFlowCoordinator = nil
                 targetContext.finishAuthentication()
                 startUserSessionFlow(isNewLogin: true)
+                UserDefaults.standard.set(true, forKey: Self.threadCacheResetKey)
             case (.authenticationFlow, .cancelAddingAccount, .userSessionFlow):
                 authenticationFlowCoordinator = nil
                 targetContext.finishAuthentication()
@@ -858,6 +860,19 @@ class RootFlowCoordinator: FlowCoordinatorProtocol {
         
         // The account's removal moves on to the next account or authentication.
         Task { await userSessionManager.logout(userID: userID) }
+    }
+    
+    private static let threadCacheResetKey = "billie.threadCacheReset.v1"
+    
+    /// Clears the event cache once: events cached before threads were turned on carry no thread summaries.
+    private func clearStaleThreadCacheOnce() {
+        guard !UserDefaults.standard.bool(forKey: Self.threadCacheResetKey) else { return }
+        UserDefaults.standard.set(true, forKey: Self.threadCacheResetKey)
+        MXLog.info("Billie: clearing the cache once to load thread summaries")
+        Task { [weak self] in
+            try? await Task.sleep(for: .seconds(1))
+            self?.stateMachine.tryEvent(.clearCache)
+        }
     }
     
     private func clearCache(userID: String) {

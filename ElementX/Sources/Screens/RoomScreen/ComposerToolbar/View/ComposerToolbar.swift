@@ -95,22 +95,10 @@ struct ComposerToolbar: View {
         }
     }
     
-    /// Billie Chat's separate Emoji, Sticker and GIF buttons.
+    /// One emoji button; its sheet has the Emoji, Sticker and GIF tabs.
     private var billieExpressionButtons: some View {
-        HStack(spacing: 2) {
-            billieExpressionButton(.emoji, label: "Emoji") {
-                CompoundIcon(\.reaction, size: .medium, relativeTo: .compound.headingLG)
-            }
-            billieExpressionButton(.sticker, label: L10n.commonSticker) {
-                CompoundIcon(\.sticker, size: .medium, relativeTo: .compound.headingLG)
-            }
-            billieExpressionButton(.gif, label: "GIF") {
-                Text("GIF")
-                    .font(.system(size: 10, weight: .heavy))
-                    .padding(.horizontal, 3)
-                    .padding(.vertical, 3)
-                    .overlay(RoundedRectangle(cornerRadius: 4).stroke(lineWidth: 1.6))
-            }
+        billieExpressionButton(.emoji, label: "Emoji, stickers and GIFs") {
+            CompoundIcon(\.reaction, size: .medium, relativeTo: .compound.headingLG)
         }
         .foregroundStyle(.compound.iconSecondary)
     }

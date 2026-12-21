@@ -197,6 +197,14 @@ class AppCoordinator: AppCoordinatorProtocol, NotificationManagerDelegate, Secur
             }
             .store(in: &cancellables)
         
+        BillieCrashReports.shared.newReportSubject
+            .compactMap { $0 }
+            .sink { [bugReportService] name in
+                bugReportService.lastCrashEventIDSubject.send("billie:\(name)")
+            }
+            .store(in: &cancellables)
+        BillieCrashReports.shared.start()
+        
         configureCalls()
         
         windowManager.secondaryWindowsEnabled = !appLockService.isEnabled
