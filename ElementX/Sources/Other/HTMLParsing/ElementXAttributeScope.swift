@@ -8,6 +8,12 @@
 
 import SwiftUI
 
+/// Billie Chat X: text inside a spoiler (`data-mx-spoiler`), hidden until tapped. The value identifies the spoiler.
+enum SpoilerAttribute: AttributedStringKey {
+    typealias Value = String
+    static let name = "MXSpoilerAttribute"
+}
+
 enum UserIDAttribute: AttributedStringKey {
     typealias Value = String
     static let name = "MXUserIDAttribute"
@@ -116,6 +122,7 @@ nonisolated extension AttributeScopes {
         let allUsersMention: AllUsersMentionAttribute
         
         let codeBlock: CodeBlockAttribute
+        let spoiler: SpoilerAttribute
         // periphery:ignore - required to make NSAttributedString to AttributedString conversion even if not used directly
         let inlineCode: InlineCodeAttribute
         

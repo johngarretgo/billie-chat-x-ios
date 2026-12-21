@@ -214,9 +214,39 @@ struct FormattedBodyText: View {
             }
             .frame(maxWidth: mode == .layout ? maxWidth : nil)
             .background(.compound._bgCodeBlock)
+            .overlay(alignment: .topTrailing) {
+                // Billie Chat X: a copy button on code blocks, as in Billie Chat.
+                if mode == .rendering {
+                    CopyButton(text: attributedString.string)
+                }
+            }
             .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
             .scrollIndicatorsFlash(onAppear: true)
             .padding(.horizontal, 4)
+        }
+    }
+    
+    /// Copies a code block, showing a tick for a moment afterwards.
+    private struct CopyButton: View {
+        let text: String
+        @State private var didCopy = false
+        
+        var body: some View {
+            Button {
+                UIPasteboard.general.string = text
+                didCopy = true
+                Task {
+                    try? await Task.sleep(for: .seconds(1.5))
+                    didCopy = false
+                }
+            } label: {
+                CompoundIcon(didCopy ? \.check : \.copy, size: .xSmall, relativeTo: .compound.bodySM)
+                    .foregroundStyle(.compound.iconSecondary)
+                    .padding(6)
+                    .background(.compound._bgCodeBlock, in: RoundedRectangle(cornerRadius: 6))
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(L10n.actionCopy)
         }
     }
 }

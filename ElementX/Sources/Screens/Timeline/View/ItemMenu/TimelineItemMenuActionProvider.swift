@@ -87,6 +87,10 @@ struct TimelineItemMenuActionProvider {
             actions.append(pinnedEventIDs.contains(eventID) ? .unpin : .pin)
         }
         
+        if item.isRemoteMessage, let eventID = item.id.eventID {
+            actions.append(BookmarkStore.shared.isBookmarked(eventID: eventID) ? .removeBookmark : .bookmark)
+        }
+        
         if item.isCopyable {
             actions.append(.copy)
             

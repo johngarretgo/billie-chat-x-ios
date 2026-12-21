@@ -95,6 +95,8 @@ struct MessageText: UIViewRepresentable {
         let trailingReservedSize: CGSize
         // periphery:ignore - used via the synthesized Equatable conformance
         let layoutDirection: LayoutDirection
+        // periphery:ignore - used via the synthesized Equatable conformance
+        let revealedSpoilers: Set<String>
     }
     
     @State private var computedSizes = [SizeCacheKey: CGSize]()
@@ -111,7 +113,8 @@ struct MessageText: UIViewRepresentable {
     private var textInputs: TextInputs {
         TextInputs(attributedString: attributedString,
                    trailingReservedSize: trailingReservedSize,
-                   layoutDirection: layoutDirection)
+                   layoutDirection: layoutDirection,
+                   revealedSpoilers: SpoilerRevealStore.shared.revealed)
     }
     
     private func makeAttributedText() -> NSAttributedString? {
@@ -121,6 +124,7 @@ struct MessageText: UIViewRepresentable {
         
         let combined = NSMutableAttributedString(attributedString: baseText)
         combined.applyParagraphWritingDirections()
+        SpoilerRevealStore.shared.hideUnrevealedSpoilers(in: combined)
         if trailingReservedSize.width > 0 {
             let attachment = TransparentTextAttachment()
             attachment.isAccessibilityElement = false
@@ -213,6 +217,7 @@ struct MessageText: UIViewRepresentable {
             context.coordinator.textInputs = textInputs
         }
         textView.delegate = context.coordinator
+        textView.addGestureRecognizer(UITapGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.revealSpoiler(_:))))
         return textView
     }
     
@@ -251,6 +256,15 @@ struct MessageText: UIViewRepresentable {
         
         init(openURLAction: OpenURLAction) {
             self.openURLAction = openURLAction
+        }
+        
+        /// Reveals the spoiler under the tap, if there is one.
+        @objc func revealSpoiler(_ recognizer: UITapGestureRecognizer) {
+            guard let textView = recognizer.view as? UITextView, let text = textView.attributedText, text.length > 0 else { return }
+            let point = recognizer.location(in: textView)
+            let index = textView.layoutManager.characterIndex(for: point, in: textView.textContainer, fractionOfDistanceBetweenInsertionPoints: nil)
+            guard index < text.length, let spoiler = text.attribute(.MatrixSpoiler, at: index, effectiveRange: nil) as? String else { return }
+            SpoilerRevealStore.shared.revealed.insert(spoiler)
         }
         
         func textViewDidChangeSelection(_ textView: UITextView) {
@@ -346,6 +360,22 @@ struct MessageText_Previews: PreviewProvider, TestablePreview {
             MessageText(attributedString: attributedString)
                 .border(Color.purple)
                 .previewDisplayName("With list")
+        }
+    }
+}
+
+/// Billie Chat X: the spoilers the user has tapped, which stay revealed for the rest of the session.
+@Observable
+final class SpoilerRevealStore {
+    static let shared = SpoilerRevealStore()
+    
+    var revealed = Set<String>()
+    
+    /// Draws each spoiler not yet revealed as a solid block.
+    func hideUnrevealedSpoilers(in text: NSMutableAttributedString) {
+        text.enumerateAttribute(.MatrixSpoiler, in: NSRange(location: 0, length: text.length)) { value, range, _ in
+            guard let spoiler = value as? String, !revealed.contains(spoiler) else { return }
+            text.addAttributes([.foregroundColor: UIColor.clear, .backgroundColor: UIColor.secondaryLabel], range: range)
         }
     }
 }

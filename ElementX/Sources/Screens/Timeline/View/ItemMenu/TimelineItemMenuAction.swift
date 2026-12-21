@@ -78,6 +78,9 @@ enum TimelineItemMenuAction: Identifiable, Hashable {
     case unpin
     case viewInRoomTimeline
     case downloadMedia
+    /// Billie Chat X: save the message to Bookmarks, or remove it.
+    case bookmark
+    case removeBookmark
     
     var id: Self {
         self
@@ -191,6 +194,10 @@ enum TimelineItemMenuAction: Identifiable, Hashable {
             Label(L10n.actionViewInTimeline, icon: \.visibilityOn)
         case .downloadMedia:
             Label(L10n.actionDownload, icon: \.downloadIos)
+        case .bookmark:
+            Label("Bookmark", icon: \.favourite)
+        case .removeBookmark:
+            Label("Remove bookmark", icon: \.favouriteSolid)
         }
     }
 }

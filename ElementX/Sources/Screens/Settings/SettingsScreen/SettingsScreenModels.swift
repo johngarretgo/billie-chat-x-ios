@@ -116,6 +116,11 @@ struct SettingsScreenViewStateBindings {
         set { userSettings.app.appAppearance = newValue }
     }
     
+    var presence: BilliePresence {
+        get { userSettings.app.billiePresence }
+        set { userSettings.app.billiePresence = newValue }
+    }
+    
     var hasExpandedAccountPicker: Bool {
         get { userSettings.app.hasExpandedAccountPicker }
         set { userSettings.app.hasExpandedAccountPicker = newValue }

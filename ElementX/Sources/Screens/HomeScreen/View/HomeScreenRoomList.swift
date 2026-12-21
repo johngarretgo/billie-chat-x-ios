@@ -6,6 +6,7 @@
 // Please see LICENSE files in the repository root for full details.
 //
 
+import Compound
 import SwiftUI
 
 struct HomeScreenRoomList: View {
@@ -22,8 +23,50 @@ struct HomeScreenRoomList: View {
         }
     }
     
+    // Billie Chat X: muted chats are folded into one section at the bottom.
+    @AppStorage("billie.mutedChatsExpanded") private var isMutedExpanded = false
+    
     private var content: some View {
-        ForEach(context.viewState.visibleRooms) { room in
+        let rooms = context.viewState.visibleRooms
+        let unmuted = rooms.filter { !$0.badges.isMuteShown }
+        let muted = rooms.filter(\.badges.isMuteShown)
+        return Group {
+            ForEach(unmuted) { room in
+                cell(for: room)
+            }
+            if !muted.isEmpty {
+                mutedHeader(count: muted.count)
+                if isMutedExpanded {
+                    ForEach(muted) { room in
+                        cell(for: room)
+                    }
+                }
+            }
+        }
+    }
+    
+    private func mutedHeader(count: Int) -> some View {
+        Button {
+            withAnimation(.elementDefault) { isMutedExpanded.toggle() }
+        } label: {
+            HStack(spacing: 6) {
+                CompoundIcon(\.notificationsOff, size: .xSmall, relativeTo: .compound.bodySMSemibold)
+                Text("Muted chats (\(count))")
+                    .font(.compound.bodySMSemibold)
+                Spacer()
+                CompoundIcon(\.chevronRight, size: .small, relativeTo: .compound.bodySM)
+                    .rotationEffect(.degrees(isMutedExpanded ? 90 : 0))
+            }
+            .foregroundStyle(.compound.textSecondary)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+    
+    @ViewBuilder
+    private func cell(for room: HomeScreenRoom) -> some View {
             switch room.type {
             case .placeholder:
                 HomeScreenRoomCell(room: room, isSelected: false, mediaProvider: context.mediaProvider, action: context.send)
@@ -100,6 +143,5 @@ struct HomeScreenRoomList: View {
                         }
                     }
             }
-        }
     }
 }

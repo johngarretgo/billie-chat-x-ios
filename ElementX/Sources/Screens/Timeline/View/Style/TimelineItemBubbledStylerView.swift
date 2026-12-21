@@ -210,6 +210,11 @@ struct TimelineItemBubbledStylerView<Content: View>: View {
     
     var messageBubbleWithActions: some View {
         messageBubble
+            // Billie Chat X: double-tap a message to react with a heart; again to remove it.
+            .onTapGesture(count: 2) {
+                guard !isMessageSelectionActive, timelineItem.isReactable else { return }
+                context.send(viewAction: .toggleReaction(key: "❤️", itemID: timelineItem.id))
+            }
             .onTapGesture {
                 // We need a tap gesture before the long press gesture below, otherwise something
                 // on iOS 17 hijacks the long press and you can't bring up the context menu. This

@@ -525,7 +525,7 @@ class TimelineController: TimelineControllerProtocol {
                 }
             }
             
-            return newTimelineItems
+            return Self.groupDeletedMessages(newTimelineItems)
         }.value
         
         // Kept while idle too, so the indicator doesn't flash between pages until the start of the timeline.
@@ -547,6 +547,30 @@ class TimelineController: TimelineControllerProtocol {
         
         callbacks.send(.updatedTimelineItems(timelineItems: newTimelineItems, isSwitchingTimelines: isNewTimeline))
         self.paginationState = paginationState
+    }
+    
+    /// Folds 3 or more deleted messages in a row into one "N messages deleted" item (Billie Chat X).
+    private nonisolated static func groupDeletedMessages(_ items: [RoomTimelineItemProtocol]) -> [RoomTimelineItemProtocol] {
+        var result = [RoomTimelineItemProtocol]()
+        var run = [RoomTimelineItemProtocol]()
+        func flush() {
+            if run.count >= 3 {
+                result.append(CollapsibleTimelineItem(items: run, isDeletedMessages: true))
+            } else {
+                result.append(contentsOf: run)
+            }
+            run.removeAll()
+        }
+        for item in items {
+            if item is RedactedRoomTimelineItem {
+                run.append(item)
+            } else {
+                flush()
+                result.append(item)
+            }
+        }
+        flush()
+        return result
     }
     
     private nonisolated func buildTimelineItem(for itemProxy: TimelineItemProxy,

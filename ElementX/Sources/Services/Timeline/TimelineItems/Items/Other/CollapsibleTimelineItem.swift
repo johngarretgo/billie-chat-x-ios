@@ -12,9 +12,12 @@ nonisolated struct CollapsibleTimelineItem: RoomTimelineItemProtocol, Equatable 
     let id: TimelineItemIdentifier
     let items: [RoomTimelineItemProtocol]
     let itemIDs: [TimelineItemIdentifier]
+    /// Billie Chat X: true for a run of deleted messages, shown as "N messages deleted".
+    let isDeletedMessages: Bool
     
-    init(items: [RoomTimelineItemProtocol]) {
+    init(items: [RoomTimelineItemProtocol], isDeletedMessages: Bool = false) {
         self.items = items
+        self.isDeletedMessages = isDeletedMessages
         itemIDs = items.map(\.id)
         
         guard let firstItemID = itemIDs.first else {

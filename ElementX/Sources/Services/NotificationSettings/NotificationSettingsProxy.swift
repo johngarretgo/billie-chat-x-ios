@@ -35,6 +35,28 @@ final class NotificationSettingsProxy: NotificationSettingsProxyProtocol {
     init(notificationSettings: MatrixRustSDK.NotificationSettingsProtocol) {
         self.notificationSettings = notificationSettings
         notificationSettings.setDelegate(delegate: WeakNotificationSettingsProxy(proxy: self))
+        ensurePollVoteRule()
+    }
+    
+    /// Billie Chat X: adds Billie Chat's push rule that stops poll votes and poll ends from notifying.
+    /// They point at the poll with an `m.reference` relation, which stays readable in encrypted rooms.
+    private func ensurePollVoteRule() {
+        let settings = notificationSettings
+        Task {
+            let ruleID = "com.billiechat.poll_votes"
+            if let raw = try? await settings.getRawPushRules(), raw.contains(ruleID) {
+                return
+            }
+            do {
+                try await settings.setCustomPushRule(ruleId: ruleID,
+                                                     ruleKind: .override,
+                                                     actions: [],
+                                                     conditions: [.eventMatch(key: "content.m\\.relates_to.rel_type", pattern: "m.reference")])
+                MXLog.info("Added the poll vote push rule")
+            } catch {
+                MXLog.error("Failed adding the poll vote push rule: \(error)")
+            }
+        }
     }
     
     func getNotificationSettings(roomId: String, isEncrypted: Bool, isOneToOne: Bool) async throws -> RoomNotificationSettingsProxyProtocol {

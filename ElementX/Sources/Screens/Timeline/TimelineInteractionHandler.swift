@@ -225,6 +225,26 @@ class TimelineInteractionHandler {
             actionsSubject.send(.viewInRoomTimeline(eventID: eventID))
         case .downloadMedia:
             break // Handled inline in the media preview screen.
+        case .bookmark, .removeBookmark:
+            guard let eventID = itemID.eventID else { return }
+            let roomID = roomProxy.id
+            if action == .removeBookmark {
+                Task {
+                    let removed = await BookmarkStore.shared.remove(roomID: roomID, eventID: eventID)
+                    actionsSubject.send(.displayErrorToast(removed ? "Bookmark removed" : "Couldn't remove the bookmark"))
+                }
+            } else {
+                let body = (timelineItem as? EventBasedMessageTimelineItemProtocol)?.body
+                let isEncrypted = roomProxy.infoPublisher.value.isEncrypted
+                let roomName = roomProxy.infoPublisher.value.displayName
+                let sender = eventTimelineItem.sender.id
+                let date = eventTimelineItem.timestamp
+                Task {
+                    let added = await BookmarkStore.shared.add(roomID: roomID, roomName: roomName, eventID: eventID, eventDate: date,
+                                                               sender: sender, bodyPreview: isEncrypted ? nil : body, msgtype: nil)
+                    actionsSubject.send(.displayErrorToast(added ? "Bookmarked" : "Couldn't save the bookmark"))
+                }
+            }
         case .translate:
             guard let messageTimelineItem = timelineItem as? EventBasedMessageTimelineItemProtocol else { return }
             actionsSubject.send(.showTranslation(text: messageTimelineItem.body))

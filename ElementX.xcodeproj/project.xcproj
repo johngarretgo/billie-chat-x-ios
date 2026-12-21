@@ -552,6 +552,12 @@
                   ],
                 }, {
                   "kind": "group",
+                  "path": "Bookmarks",
+                  "children": [
+                    { "path": "BookmarkStore.swift", "target-membership": [ "ElementX/compile-sources" ] },
+                  ],
+                }, {
+                  "kind": "group",
                   "path": "BugReport",
                   "children": [
                     { "path": "BugReportService.swift", "target-membership": [ "ElementX/compile-sources" ] },
@@ -1310,6 +1316,12 @@
                         { "path": "BlockedUsersScreen.swift", "target-membership": [ "ElementX/compile-sources" ] },
                       ],
                     },
+                  ],
+                }, {
+                  "kind": "group",
+                  "path": "BookmarksScreen",
+                  "children": [
+                    { "path": "BookmarksScreen.swift", "target-membership": [ "ElementX/compile-sources" ] },
                   ],
                 }, {
                   "kind": "group",
@@ -2267,6 +2279,8 @@
                   "path": "SearchScreen",
                   "children": [
                     { "path": "SearchScreenCoordinator.swift", "target-membership": [ "ElementX/compile-sources" ] },
+                    { "path": "SearchScreenFilters.swift", "target-membership": [ "ElementX/compile-sources" ] },
+                    { "path": "SearchScreenMediaSearch.swift", "target-membership": [ "ElementX/compile-sources" ] },
                     { "path": "SearchScreenModels.swift", "target-membership": [ "ElementX/compile-sources" ] },
                     { "path": "SearchScreenViewModel.swift", "target-membership": [ "ElementX/compile-sources" ] },
                     { "path": "SearchScreenViewModelProtocol.swift", "target-membership": [ "ElementX/compile-sources" ] },
@@ -2275,6 +2289,7 @@
                       "path": "View",
                       "children": [
                         { "path": "SearchScreen.swift", "target-membership": [ "ElementX/compile-sources" ] },
+                        { "path": "SearchScreenFilterBar.swift", "target-membership": [ "ElementX/compile-sources" ] },
                         { "path": "SearchScreenHistoryLimitSheet.swift", "target-membership": [ "ElementX/compile-sources" ] },
                         { "path": "SearchScreenMessagesNoResultsView.swift", "target-membership": [ "ElementX/compile-sources" ] },
                       ],
@@ -2897,6 +2912,13 @@
                   "path": "Analytics",
                   "children": [
                     { "path": "ScreenTrackerViewModifier.swift", "target-membership": [ "ElementX/compile-sources" ] },
+                  ],
+                }, {
+                  "kind": "group",
+                  "path": "Billie",
+                  "children": [
+                    { "path": "BilliePresence.swift", "target-membership": [ "ElementX/compile-sources" ] },
+                    { "path": "Emoticons.swift", "target-membership": [ "ElementX/compile-sources" ] },
                   ],
                 }, {
                   "kind": "group",
@@ -4094,6 +4116,7 @@
             { "path": "AuthenticationServiceTests.swift", "target-membership": [ "UnitTests/compile-sources" ] },
             { "path": "AuthenticationStartScreenViewModelTests.swift", "target-membership": [ "UnitTests/compile-sources" ] },
             { "path": "AVMetadataMachineReadableCodeObjectExtensionsTest.swift", "target-membership": [ "UnitTests/compile-sources" ] },
+            { "path": "BillieFeaturesTests.swift", "target-membership": [ "UnitTests/compile-sources" ] },
             { "path": "BlockedUsersScreenViewModelTests.swift", "target-membership": [ "UnitTests/compile-sources" ] },
             { "path": "BugReportScreenViewModelTests.swift", "target-membership": [ "UnitTests/compile-sources" ] },
             { "path": "BugReportServiceTests.swift", "target-membership": [ "UnitTests/compile-sources" ] },
@@ -4200,6 +4223,7 @@
             { "path": "RoomTests.swift", "target-membership": [ "UnitTests/compile-sources" ] },
             { "path": "RootFlowCoordinatorTests.swift", "target-membership": [ "UnitTests/compile-sources" ] },
             { "path": "SDKMappingsTests.swift", "target-membership": [ "UnitTests/compile-sources" ] },
+            { "path": "SearchScreenFiltersTests.swift", "target-membership": [ "UnitTests/compile-sources" ] },
             { "path": "SearchScreenViewModelTests.swift", "target-membership": [ "UnitTests/compile-sources" ] },
             { "path": "SecureBackupControllerTests.swift", "target-membership": [ "UnitTests/compile-sources" ] },
             { "path": "SecureBackupLogoutConfirmationScreenViewModelTests.swift", "target-membership": [ "UnitTests/compile-sources" ] },
@@ -5557,7 +5581,7 @@
     "CLASSIC_APP_KEYCHAIN_ACCESS_GROUP_IDENTIFIER": "$(DEVELOPMENT_TEAM).im.vector.app.keychain.shared",
     "CLASSIC_APP_KEYCHAIN_SERVICE_IDENTIFIER": "im.vector.app.encryption-manager-service",
     "COPY_PHASE_STRIP": "NO",
-    "CURRENT_PROJECT_VERSION": "2",
+    "CURRENT_PROJECT_VERSION": "6",
     "DEBUG_INFORMATION_FORMAT[config=Debug]": "dwarf",
     "DEBUG_INFORMATION_FORMAT[config=Release]": "dwarf-with-dsym",
     "DEVELOPMENT_TEAM": "DBJ7NGX7H7",

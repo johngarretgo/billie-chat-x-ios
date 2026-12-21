@@ -26,6 +26,7 @@ nonisolated extension NSAttributedString.Key {
     static let MatrixBlockquote: NSAttributedString.Key = .init(rawValue: BlockquoteAttribute.name)
     static let MatrixDetails: NSAttributedString.Key = .init(rawValue: DetailsAttribute.name)
     static let MatrixUserID: NSAttributedString.Key = .init(rawValue: UserIDAttribute.name)
+    static let MatrixSpoiler: NSAttributedString.Key = .init(rawValue: SpoilerAttribute.name)
     static let MatrixUserDisplayName: NSAttributedString.Key = .init(rawValue: UserDisplayNameAttribute.name)
     static let MatrixRoomDisplayName: NSAttributedString.Key = .init(rawValue: RoomDisplayNameAttribute.name)
     static let MatrixRoomID: NSAttributedString.Key = .init(rawValue: RoomIDAttribute.name)
@@ -268,6 +269,9 @@ nonisolated struct AttributedStringBuilder: AttributedStringBuilderProtocol {
             case "span":
                 if childElement.dataset()[Self.attributeMSC4286] == nil {
                     content = attributedString(element: childElement, documentBody: documentBody, preserveFormatting: preserveFormatting, listTag: listTag, listIndex: &childIndex, indentLevel: indentLevel)
+                    if childElement.hasAttr("data-mx-spoiler") {
+                        content.addAttribute(.MatrixSpoiler, value: content.string, range: NSRange(location: 0, length: content.length))
+                    }
                 }
                 
             case "ul", "ol":

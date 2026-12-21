@@ -482,8 +482,8 @@ final class TimelineProxy: TimelineProxyProtocol {
             MXLog.info("Sending message")
         }
         
-        let messageContent = buildMessageContentFor(message,
-                                                    html: html,
+        let messageContent = buildMessageContentFor(Emoticons.replace(in: message, skippingCode: html),
+                                                    html: html.map { Emoticons.replace(in: $0, skippingCode: $0) },
                                                     intentionalMentions: intentionalMentions.toRustMentions())
         
         do {

@@ -355,6 +355,12 @@ final nonisolated class AppSettings: @unchecked Sendable {
                                                                           lightStyleID: "9bc819c8-e627-474a-a348-ec144fe3d810",
                                                                           darkStyleID: "dea61faf-292b-4774-9660-58fcef89a7f3")
     
+    /// Billie Chat X: the presence picked in Settings (online, busy or offline), kept across restarts.
+    @UserPreference(key: "billiePresence", defaultValue: BilliePresence.online)
+    var billiePresence: BilliePresence {
+        didSet { NotificationCenter.default.post(name: .billiePresenceChanged, object: nil) }
+    }
+    
     // MARK: - Feature Flags
     
     @UserPreference(defaultValue: AppBuildType.current != .release)
@@ -370,7 +376,8 @@ final nonisolated class AppSettings: @unchecked Sendable {
     var mentionsFilterEnabled: Bool
     
     /// Puts the invites filter first while there are invites and hides it when there are none.
-    @UserPreference(defaultValue: false)
+    // Billie Chat X: invites shown prominently, as in Billie Chat.
+    @UserPreference(defaultValue: true)
     var prominentInvitesFilterEnabled: Bool
     
     /// Configuration to enable only signed device isolation mode for  crypto. In this mode only devices signed by their owner will be considered in e2ee rooms.
@@ -380,7 +387,8 @@ final nonisolated class AppSettings: @unchecked Sendable {
     @UserPreference(defaultValue: false)
     var knockingEnabled: Bool
     
-    @UserPreference(defaultValue: false)
+    // Billie Chat X: threads are part of Billie Chat.
+    @UserPreference(defaultValue: true)
     var threadsEnabled: Bool
     
     @UserPreference(key: "globalSearchEnabledV2", defaultValue: true)
@@ -390,21 +398,24 @@ final nonisolated class AppSettings: @unchecked Sendable {
     var focusEventOnNotificationTap: Bool
     
     /// Link previews in unencrypted rooms, which always come from the homeserver.
-    @UserPreference(defaultValue: false)
+    // Billie Chat X: link previews on, from the company server, as in Billie Chat.
+    @UserPreference(defaultValue: true)
     var unencryptedRoomsLinkPreviewsEnabled: Bool
     
-    @UserPreference(defaultValue: LinkPreviewMode.off)
+    @UserPreference(defaultValue: LinkPreviewMode.homeserver)
     var encryptedRoomsLinkPreviewsMode: LinkPreviewMode
     
     /// Enables *sending* gallery messages (multiple media in a single message).
     /// Received galleries are always rendered regardless of this flag.
-    @UserPreference(defaultValue: false)
+    // Billie Chat X: sending several pictures at once, as in Billie Chat.
+    @UserPreference(defaultValue: true)
     var galleryEnabled: Bool
     
     @UserPreference(defaultValue: AppBuildType.current != .release)
     var jumpToReadMarkerEnabled: Bool
     
-    @UserPreference(defaultValue: false)
+    // Billie Chat X: link a new device with a QR code, as in Billie Chat.
+    @UserPreference(defaultValue: true)
     var linkNewDeviceEnabled: Bool
     
     @UserPreference(key: "clientPausingAndResumingEnabledV2", defaultValue: false, volatile: true)
@@ -452,4 +463,23 @@ final nonisolated class AppSettings: @unchecked Sendable {
     static func volatile() -> AppSettings {
         AppSettings(store: VolatileUserDefaults())
     }
+}
+
+/// The presence a person picks in Settings, as in Billie Chat's profile menu.
+nonisolated enum BilliePresence: String, Codable, CaseIterable {
+    case online
+    case busy
+    case offline
+    
+    var title: String {
+        switch self {
+        case .online: "Online"
+        case .busy: "Busy"
+        case .offline: "Offline"
+        }
+    }
+}
+
+extension Notification.Name {
+    static let billiePresenceChanged = Notification.Name("billiePresenceChanged")
 }

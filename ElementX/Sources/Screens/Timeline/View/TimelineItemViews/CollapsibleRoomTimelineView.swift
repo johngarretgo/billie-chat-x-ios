@@ -38,7 +38,7 @@ struct CollapsibleRoomTimelineView: View {
                 }
             } label: {
                 HStack(alignment: .center, spacing: 4) {
-                    Text(L10n.screenRoomTimelineStateChanges(timelineItem.items.count))
+                    Text(timelineItem.isDeletedMessages ? "\(timelineItem.items.count) messages deleted" : L10n.screenRoomTimelineStateChanges(timelineItem.items.count))
                         .font(.compound.bodySM)
                     CompoundIcon(\.chevronRight, size: .small, relativeTo: .compound.bodySM)
                         .accessibilityLabel(isExpanded ? L10n.screenRoomGroupedStateEventsReduce : L10n.screenRoomGroupedStateEventsExpand)
