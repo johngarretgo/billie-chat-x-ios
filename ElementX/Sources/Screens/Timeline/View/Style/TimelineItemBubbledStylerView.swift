@@ -198,7 +198,7 @@ struct TimelineItemBubbledStylerView<Content: View>: View {
             
             if context.viewState.areThreadsEnabled,
                !context.viewState.timelineKind.isThread,
-               let threadSummary = timelineItem.properties.threadSummary {
+               let threadSummary = timelineItem.properties.threadSummary ?? billieFallbackThreadSummary {
                 VStack(alignment: .leading, spacing: 2) {
                     // Billie Chat: the thread's name, when someone named it.
                     if let eventID = timelineItem.id.eventID,
@@ -218,6 +218,12 @@ struct TimelineItemBubbledStylerView<Content: View>: View {
                 .accessibilityHidden(isMessageSelectionActive)
             }
         }
+    }
+    
+    /// Billie Chat X: older threads come without a summary, so take one from the room's thread list.
+    private var billieFallbackThreadSummary: TimelineItemThreadSummary? {
+        guard let eventID = timelineItem.id.eventID else { return nil }
+        return BillieThreadSummaries.shared.summary(roomID: context.viewState.roomID, rootEventID: eventID)
     }
     
     var messageBubbleWithActions: some View {
