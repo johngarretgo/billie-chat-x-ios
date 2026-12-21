@@ -13,14 +13,9 @@ struct RoomNotificationSettingsScreen: View {
     @Bindable var context: RoomNotificationSettingsScreenViewModel.Context
     
     var body: some View {
+        // Billie Chat X: the four choices Billie Chat offers, with no "Allow custom setting" switch first.
         Form {
-            allowCustomSettingSection
-            
-            if !context.allowCustomSetting {
-                defaultSettingSection
-            } else {
-                customSettingsSection
-            }
+            choicesSection
         }
         .compoundList()
         .navigationTitle(context.viewState.navigationTitle)
@@ -29,6 +24,28 @@ struct RoomNotificationSettingsScreen: View {
     }
     
     // MARK: - Private
+    
+    private var choicesSection: some View {
+        Section {
+            ForEach(BillieNotificationChoice.allCases) { choice in
+                ListRow(label: .plain(title: choice.title,
+                                      description: choice.mode.flatMap { context.viewState.description(mode: $0) }),
+                        details: context.viewState.isPending(choice: choice) ? .isWaiting(true) : nil,
+                        kind: .selection(isSelected: context.viewState.isSelected(choice: choice)) {
+                            context.send(viewAction: .setChoice(choice))
+                        })
+                        .disabled(!context.viewState.notificationSettingsState.isLoaded)
+            }
+        } footer: {
+            Text(context.viewState.strings.customSettingFootnote)
+                .environment(\.openURL, OpenURLAction { url in
+                    guard url == context.viewState.strings.customSettingFootnoteLink else { return .discarded }
+                    context.send(viewAction: .customSettingFootnoteLinkTapped)
+                    return .handled
+                })
+                .compoundListSectionFooter()
+        }
+    }
     
     private var allowCustomSettingSection: some View {
         Section {

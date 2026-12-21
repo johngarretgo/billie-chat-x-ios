@@ -129,6 +129,7 @@ class HomeScreenViewModel: HomeScreenViewModelType, HomeScreenViewModelProtocol 
             .store(in: &cancellables)
         
         setupInvitesSubscription()
+        setupMutedRoomsSubscription()
         
         userSettings.app.hasSeenNewSoundBannerPublisher
             .sink { [weak self] hasSeenNewSoundBanner in
@@ -304,12 +305,28 @@ class HomeScreenViewModel: HomeScreenViewModelType, HomeScreenViewModelProtocol 
             Task {
                 await markRoomAsFavourite(roomIdentifier, isFavourite: isFavourite)
             }
+        case .setNotificationMode(let roomIdentifier, let mode):
+            Task { await setNotificationMode(roomID: roomIdentifier, mode: mode) }
         case .acceptInvite(let roomIdentifier):
             Task {
                 await acceptInvite(roomID: roomIdentifier)
             }
         case .declineInvite(let roomIdentifier):
             Task { await showDeclineInviteConfirmationAlert(roomID: roomIdentifier) }
+        }
+    }
+    
+    private func setNotificationMode(roomID: String, mode: RoomNotificationModeProxy?) async {
+        let notificationSettings = userSession.clientProxy.notificationSettings
+        do {
+            if let mode {
+                try await notificationSettings.setNotificationMode(roomId: roomID, mode: mode)
+            } else {
+                try await notificationSettings.restoreDefaultNotificationMode(roomId: roomID)
+            }
+        } catch {
+            MXLog.error("Failed setting the notification mode of \(roomID): \(error)")
+            userIndicatorController.submitIndicator(UserIndicator(title: L10n.screenRoomNotificationSettingsErrorSettingMode, icon: \.close))
         }
     }
     
@@ -360,6 +377,20 @@ class HomeScreenViewModel: HomeScreenViewModelType, HomeScreenViewModelProtocol 
                 updateRooms()
                 updateRoomListMode(with: state, hasRooms: !rooms.isEmpty)
             }
+            .store(in: &cancellables)
+    }
+    
+    /// Billie Chat X: the Muted chats section lists every muted chat, not just those the paginated list has loaded.
+    private func setupMutedRoomsSubscription() {
+        userSession.clientProxy.staticRoomSummaryProvider.roomListPublisher
+            .throttle(for: .seconds(1), scheduler: DispatchQueue.main, latest: true)
+            .map { [userSettings] summaries in
+                summaries
+                    .filter { $0.isJoined && !$0.isSpace && $0.isMuted }
+                    .sorted { ($0.lastMessageDate ?? .distantPast) > ($1.lastMessageDate ?? .distantPast) }
+                    .map { HomeScreenRoom(summary: $0, showAllActivity: userSettings.account.showAllRoomListActivity) }
+            }
+            .weakAssign(to: \.state.mutedRooms, on: self)
             .store(in: &cancellables)
     }
     

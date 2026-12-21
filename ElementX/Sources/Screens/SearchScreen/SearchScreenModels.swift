@@ -41,6 +41,8 @@ struct SearchScreenViewState: BindableState {
     /// The chats the In filter offers and the people the From and Mentions filters suggest.
     var filterRooms = [SearchScreenRoom]()
     var filterPeople = [UserProfile]()
+    /// Billie Chat X: people from the server's user directory matching the query, to start a chat with.
+    var directoryPeople = [UserProfile]()
     /// Set while media (Has image, video or file) is searched on this device.
     var mediaSearchInfo: SearchScreenMediaSearchInfo?
     var bindings: SearchScreenViewStateBindings
@@ -78,6 +80,7 @@ enum SearchScreenViewAction: CustomStringConvertible {
     case updateFilters(SearchScreenFilters)
     case searchPeople(String)
     case searchFurtherBack
+    case selectPerson(userID: String)
     
     var description: String {
         switch self {
@@ -93,6 +96,7 @@ enum SearchScreenViewAction: CustomStringConvertible {
         case .updateFilters: "updateFilters"
         case .searchPeople: "searchPeople"
         case .searchFurtherBack: "searchFurtherBack"
+        case .selectPerson(let userID): "selectPerson(\(userID))"
         }
     }
 }

@@ -97,10 +97,12 @@ struct ComposerToolbar: View {
     
     /// One emoji button; its sheet has the Emoji, Sticker and GIF tabs.
     private var billieExpressionButtons: some View {
+        // Round, like the + and microphone buttons beside it.
         billieExpressionButton(.emoji, label: "Emoji, stickers and GIFs") {
-            CompoundIcon(\.reaction, size: .medium, relativeTo: .compound.headingLG)
+            CompoundIcon(\.reaction,
+                         size: Compound.supportsGlass ? .medium : .small,
+                         relativeTo: .compound.headingLG)
         }
-        .foregroundStyle(.compound.iconSecondary)
     }
     
     private func billieExpressionButton(_ tab: BillieExpressionTab, label: String, @ViewBuilder icon: () -> some View) -> some View {
@@ -109,10 +111,8 @@ struct ComposerToolbar: View {
             billieExpressionTab = tab
         } label: {
             icon()
-                .frame(width: 30, height: 36)
-                .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(ComposerToolbarButtonStyle())
         .accessibilityLabel(label)
     }
     

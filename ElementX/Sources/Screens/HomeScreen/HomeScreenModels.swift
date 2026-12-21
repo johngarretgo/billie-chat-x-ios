@@ -52,6 +52,8 @@ enum HomeScreenViewAction {
     case markRoomAsUnread(roomIdentifier: String)
     case markRoomAsRead(roomIdentifier: String)
     case markRoomAsFavourite(roomIdentifier: String, isFavourite: Bool)
+    /// Billie Chat X: a chat's notification setting from its long-press menu; nil matches the default.
+    case setNotificationMode(roomIdentifier: String, mode: RoomNotificationModeProxy?)
     
     case acceptInvite(roomIdentifier: String)
     case declineInvite(roomIdentifier: String)
@@ -107,6 +109,8 @@ struct HomeScreenViewState: BindableState {
     var shouldShowMultiAccountGestureBanner = false
     
     var rooms: [HomeScreenRoom] = []
+    /// Billie Chat X: every muted chat, from the full (unpaginated) list, newest first.
+    var mutedRooms: [HomeScreenRoom] = []
     var roomListMode: HomeScreenRoomListMode = .awaitingCachedRooms
     
     var hasPendingInvitations = false
@@ -235,6 +239,9 @@ struct HomeScreenRoom: Identifiable, Equatable {
     /// Billie Chat X: used to find chats with active threads.
     var lastMessageDate: Date?
     
+    /// Billie Chat X: the chat's own notification setting; nil when it matches the default.
+    var notificationMode: RoomNotificationModeProxy?
+    
     var displayedLastMessage: AttributedString? {
         if isTombstoned {
             AttributedString(L10n.screenRoomlistTombstonedRoomDescription)
@@ -313,7 +320,8 @@ extension HomeScreenRoom {
                   statusEmoji: summary.statusEmoji,
                   canonicalAlias: summary.canonicalAlias,
                   isTombstoned: summary.isTombstoned,
-                  lastMessageDate: summary.lastMessageDate)
+                  lastMessageDate: summary.lastMessageDate,
+                  notificationMode: summary.notificationMode)
     }
 }
 

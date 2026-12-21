@@ -39,13 +39,17 @@ struct SearchScreen: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             // Rendered as content rather than a navigation title so it stays visible while the search field is focused.
-            Text(L10n.actionSearch)
-                .font(.compound.headingLGBold)
-                .foregroundStyle(.compound.textPrimary)
-                .accessibilityAddTraits(.isHeader)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 16)
-                .padding(.vertical, 8)
+            // Billie Chat X: the tab buttons sit beside the title (there's no tab bar).
+            HStack {
+                Text(L10n.actionSearch)
+                    .font(.compound.headingSMSemibold)
+                    .foregroundStyle(.compound.textPrimary)
+                    .accessibilityAddTraits(.isHeader)
+                Spacer()
+                BillieTabButtons(current: .search)
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 8)
             
             // There's nothing to switch between until the user searches for something.
             if context.viewState.isSearching {
@@ -64,7 +68,7 @@ struct SearchScreen: View {
             
             switch context.viewState.bindings.searchMode {
             case .rooms:
-                if context.viewState.rooms.isEmpty {
+                if context.viewState.rooms.isEmpty, context.viewState.directoryPeople.isEmpty {
                     if context.viewState.isLoadingRooms {
                         loadingState
                     } else {
@@ -184,17 +188,38 @@ struct SearchScreen: View {
     
     private var roomList: some View {
         List {
-            ForEach(context.viewState.rooms) { room in
-                SearchScreenRoomCell(room: room,
-                                     context: context,
-                                     isSelected: isHardwareKeyboardConnected && selectedID == room.id)
-                    .onAppear {
-                        if room == context.viewState.rooms.first {
-                            context.send(viewAction: .reachedTop)
-                        } else if room == context.viewState.rooms.last {
-                            context.send(viewAction: .reachedBottom)
+            Section {
+                ForEach(context.viewState.rooms) { room in
+                    SearchScreenRoomCell(room: room,
+                                         context: context,
+                                         isSelected: isHardwareKeyboardConnected && selectedID == room.id)
+                        .onAppear {
+                            if room == context.viewState.rooms.first {
+                                context.send(viewAction: .reachedTop)
+                            } else if room == context.viewState.rooms.last {
+                                context.send(viewAction: .reachedBottom)
+                            }
+                        }
+                }
+            } header: {
+                if !context.viewState.directoryPeople.isEmpty, !context.viewState.rooms.isEmpty {
+                    Text(L10n.screenSearchTabChats)
+                        .compoundListSectionHeader()
+                }
+            }
+            
+            // Billie Chat X: everyone on the server matching the query; tap to open or start a direct chat.
+            if !context.viewState.directoryPeople.isEmpty {
+                Section {
+                    ForEach(context.viewState.directoryPeople, id: \.id) { person in
+                        SearchScreenPersonCell(person: person, mediaProvider: context.mediaProvider) {
+                            context.send(viewAction: .selectPerson(userID: person.id))
                         }
                     }
+                } header: {
+                    Text("People")
+                        .compoundListSectionHeader()
+                }
             }
         }
         .compoundList(.plain)
@@ -344,6 +369,43 @@ private extension View {
             // On iPadOS 18 the floating tab bar takes the principal slot, hiding the field.
             searchable(text: searchQuery, placement: Compound.supportsGlass ? .toolbarPrincipal : .navigationBarDrawer(displayMode: .always))
         }
+    }
+}
+
+/// Billie Chat X: a person from the user directory in the search results.
+private struct SearchScreenPersonCell: View {
+    let person: UserProfile
+    let mediaProvider: MediaProviderProtocol?
+    let action: () -> Void
+    
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 12) {
+                LoadableAvatarImage(url: person.avatarURL,
+                                    name: person.displayName,
+                                    contentID: person.id,
+                                    avatarSize: .user(on: .startChat),
+                                    mediaProvider: mediaProvider)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(person.displayName ?? person.id)
+                        .font(.compound.bodyLGSemibold)
+                        .foregroundStyle(.compound.textPrimary)
+                        .lineLimit(1)
+                    if person.displayName != nil {
+                        Text(person.id)
+                            .font(.compound.bodySM)
+                            .foregroundStyle(.compound.textSecondary)
+                            .lineLimit(1)
+                    }
+                }
+                Spacer()
+                CompoundIcon(\.chat, size: .small, relativeTo: .compound.bodyMD)
+                    .foregroundStyle(.compound.iconSecondary)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Chat with \(person.displayName ?? person.id)")
     }
 }
 

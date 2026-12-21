@@ -57,7 +57,7 @@ struct CreateRoomScreenViewState: BindableState {
     var availableAccessTypes: [CreateRoomScreenAccessType] {
         var availableAccessTypes: [CreateRoomScreenAccessType] = []
         if isSpace {
-            availableAccessTypes = [.public]
+            return [.private] // Billie Chat X: spaces are always private.
         } else if let selectedSpace = bindings.selectedSpace, selectedSpace.joinRule != .public {
             availableAccessTypes = [.spaceMembers]
             if isKnockingFeatureEnabled {

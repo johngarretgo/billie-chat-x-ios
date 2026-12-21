@@ -18,6 +18,7 @@ struct HomeScreen: View {
     
     @State private var scrollViewAdapter = ScrollViewAdapter()
     @State private var isPresentingInbox = false
+    @AppStorage("billie.favouritesSectionHidden") private var isFavouritesSectionHidden = false
     
     @Namespace private var navigationTransitionNamespace
     private enum NavigationTransitionSourceID {
@@ -53,6 +54,9 @@ struct HomeScreen: View {
                     context.send(viewAction: .selectRoom(roomIdentifier: roomID))
                 }
             }
+            .onReceive(NotificationCenter.default.publisher(for: BillieTabSwitcher.openInbox)) { _ in
+                isPresentingInbox = true
+            }
             .onAppear { context.send(viewAction: .screenAppeared) }
     }
     
@@ -68,53 +72,30 @@ struct HomeScreen: View {
     
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
-        ToolbarItem(placement: Compound.supportsGlass ? .title : .navigationBarLeading) {
-            HStack(spacing: isInSidebar ? 8 : 12) {
-                // The settings button is inside the title on iOS 26 to workaround a
-                // weird liquid glass transition when pushing/popping a room.
-                settingsButton
-                    .buttonStyle(.borderless)
-                
-                if #available(iOS 26, *) {
-                    Text(title)
-                        .font(isInSidebar ? .compound.bodyLGSemibold : .compound.headingLGBold)
-                        .foregroundStyle(.compound.textPrimary)
-                        .minimumScaleFactor(isInSidebar ? 1 : 0.6) // Allow scaling down to bodyLG if needed.
+        // Billie Chat X: one header row, avatar and a small title, then the tab buttons (there's no tab bar).
+        // It's all in the title item: on phones that dock toolbars on a vertical edge, trailing items move there.
+        ToolbarItem(placement: Compound.supportsGlass ? .title : .principal) {
+            BillieScreenHeader(title: title,
+                               avatar: settingsButton.buttonStyle(.borderless),
+                               buttons: BillieTabButtons(current: .chats,
+                                                         onNew: canStartChat ? { context.send(viewAction: .startChat) } : nil))
+                .contextMenu {
+                    if isFavouritesSectionHidden {
+                        Button {
+                            isFavouritesSectionHidden = false
+                        } label: {
+                            Label("Show Favorites section", icon: \.favourite)
+                        }
+                    }
                 }
-            }
         }
         .backportSharedBackgroundVisibility(.hidden)
-        
-        ToolbarItem(placement: .primaryAction) {
-            Button {
-                isPresentingInbox = true
-            } label: {
-                CompoundIcon(\.notifications)
-            }
-            .accessibilityLabel("Inbox")
-        }
-        
-        ToolbarItem(placement: .primaryAction) {
-            if #available(iOS 26, *) {
-                newRoomButton
-            } else {
-                newRoomButton
-                    .buttonStyle(.compound(.super, size: .toolbarIcon))
-            }
-        }
-        
-        if context.viewState.shouldShowSpaceFilters {
-            if #available(iOS 26, *) {
-                ToolbarSpacer(.fixed, placement: .primaryAction)
-            }
-            
-            ToolbarItem(placement: .primaryAction) {
-                SpaceFiltersButton(selected: context.viewState.selectedSpaceFilter != nil) {
-                    context.send(viewAction: .spaceFilters)
-                }
-                .matchedTransitionSource(id: NavigationTransitionSourceID.spaceFilters,
-                                         in: navigationTransitionNamespace)
-            }
+    }
+    
+    private var canStartChat: Bool {
+        switch context.viewState.roomListMode {
+        case .empty, .rooms: true
+        default: false
         }
     }
     

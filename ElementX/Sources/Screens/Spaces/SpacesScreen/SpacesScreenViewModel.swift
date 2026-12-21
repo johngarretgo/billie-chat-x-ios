@@ -61,6 +61,20 @@ class SpacesScreenViewModel: SpacesScreenViewModelType, SpacesScreenViewModelPro
             }
             .weakAssign(to: \.state.unreadCounts, on: self)
             .store(in: &cancellables)
+        
+        // Billie Chat X: the lobby's Create space and space tiles.
+        NotificationCenter.default.publisher(for: BillieLobbyAction.createSpace)
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in self?.actionsSubject.send(.showCreateSpace) }
+            .store(in: &cancellables)
+        NotificationCenter.default.publisher(for: BillieLobbyAction.selectSpace)
+            .compactMap(BillieLobbyAction.spaceID(from:))
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] spaceID in
+                guard let self, let space = state.topLevelSpaces.first(where: { $0.id == spaceID }) else { return }
+                Task { await self.selectSpace(space) }
+            }
+            .store(in: &cancellables)
     }
     
     // MARK: - Public

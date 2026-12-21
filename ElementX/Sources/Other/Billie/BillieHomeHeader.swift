@@ -63,8 +63,6 @@ struct BillieHomeHeader: View {
     let mediaProvider: MediaProviderProtocol?
     let onSelect: (String) -> Void
     @State private var invites = BillieInvites.shared
-    @AppStorage("billie.homeHeaderHidden") private var isHidden = false
-    @AppStorage("billie.favouritesSectionHidden") private var isFavouritesSectionHidden = false
 
     private var pendingInviteIDs: [String] {
         rooms.filter { $0.inviter != nil }.compactMap(\.roomID)
@@ -83,40 +81,15 @@ struct BillieHomeHeader: View {
         .map(\.self)
     }
 
+    // Billie Chat X: no greeting row any more; the Unread avatars show only when there's something unread.
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                Text(Self.greeting())
-                    .font(.compound.headingSMSemibold)
-                    .foregroundStyle(.compound.textPrimary)
-                    .contextMenu {
-                        if isFavouritesSectionHidden {
-                            Button {
-                                isFavouritesSectionHidden = false
-                            } label: {
-                                Label("Show Favorites section", icon: \.favourite)
-                            }
-                        }
-                    }
-                Spacer()
-                Button {
-                    withAnimation(.elementDefault) { isHidden.toggle() }
-                } label: {
-                    CompoundIcon(\.chevronDown, size: .small, relativeTo: .compound.bodyMD)
-                        .rotationEffect(.degrees(isHidden ? -90 : 0))
-                        .foregroundStyle(.compound.iconSecondary)
-                }
-                .accessibilityLabel(isHidden ? "Show" : "Hide")
-            }
-
-            if !isHidden {
-                if !trayRooms.isEmpty {
-                    row(title: "Unread", rooms: trayRooms)
-                }
+            if !trayRooms.isEmpty {
+                row(title: "Unread", rooms: trayRooms)
             }
         }
         .padding(.horizontal, 16)
-        .padding(.vertical, 8)
+        .padding(.vertical, trayRooms.isEmpty ? 0 : 8)
         .task { await invites.load() }
     }
 

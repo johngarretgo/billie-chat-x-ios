@@ -161,35 +161,20 @@ struct SpacesScreen: View {
     
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
-        // Use the title placement on iOS 26 to match the chats tab and fix a weird animation.
-        ToolbarItem(placement: Compound.supportsGlass ? .title : .navigationBarLeading) {
-            AvatarSettingsButton(userProfile: context.viewState.userProfile,
-                                 availableSessions: context.viewState.availableSessions,
-                                 mediaProvider: context.mediaProvider) { action in
-                context.send(viewAction: .avatarAction(action))
-            }
-            .buttonStyle(.borderless)
+        // Billie Chat X: the same header as Chats (there's no tab bar); + creates a space here.
+        ToolbarItem(placement: Compound.supportsGlass ? .title : .principal) {
+            BillieScreenHeader(title: L10n.screenSpaceListTitle,
+                               avatar: AvatarSettingsButton(userProfile: context.viewState.userProfile,
+                                                            availableSessions: context.viewState.availableSessions,
+                                                            mediaProvider: context.mediaProvider) { action in
+                                   context.send(viewAction: .avatarAction(action))
+                               }
+                               .buttonStyle(.borderless),
+                               buttons: BillieTabButtons(current: .spaces, newLabel: L10n.actionCreateSpace) {
+                                   context.send(viewAction: .createSpace)
+                               })
         }
         .backportSharedBackgroundVisibility(.hidden)
-        
-        // No need to hide the title on iOS 26, as we use the .title placement for the settings
-        // button to workaround a weird liquid glass transition.
-        if #unavailable(iOS 26) {
-            ToolbarItem(placement: .principal) {
-                // Hides the navigationTitle (which is set for the navigation stack label).
-                Text("").accessibilityHidden(true)
-            }
-        }
-        
-        ToolbarItem(placement: .primaryAction) {
-            Button {
-                context.send(viewAction: .createSpace)
-            } label: {
-                CompoundIcon(\.plus)
-                    .accessibilityHidden(true)
-            }
-            .accessibilityLabel(L10n.actionCreateSpace)
-        }
     }
 }
 

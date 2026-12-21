@@ -49,6 +49,8 @@ class RoomNotificationSettingsScreenViewModel: RoomNotificationSettingsScreenVie
             actionsSubject.send(.openGlobalSettings)
         case .deleteCustomSettingTapped:
             Task { await deleteCustomSetting() }
+        case .setChoice(let choice):
+            setChoice(choice)
         }
     }
     
@@ -104,6 +106,16 @@ class RoomNotificationSettingsScreenViewModel: RoomNotificationSettingsScreenVie
         if state.bindings.allowCustomSetting {
             setCustomMode(settings.mode)
         } else {
+            restoreDefaultSetting()
+        }
+    }
+    
+    private func setChoice(_ choice: BillieNotificationChoice) {
+        guard case .loaded(let settings) = state.notificationSettingsState,
+              state.pendingCustomMode == nil, !state.isRestoringDefaultSetting else { return }
+        if let mode = choice.mode {
+            setCustomMode(mode)
+        } else if !settings.isDefault {
             restoreDefaultSetting()
         }
     }

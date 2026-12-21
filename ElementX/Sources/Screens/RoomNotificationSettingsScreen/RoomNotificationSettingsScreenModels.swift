@@ -63,6 +63,16 @@ struct RoomNotificationSettingsScreenViewState: BindableState {
         return L10n.screenRoomNotificationSettingsMentionsOnlyDisclaimer
     }
     
+    /// Billie Chat X: whether the choice is the chat's current setting (Match default when it has no rule of its own).
+    func isSelected(choice: BillieNotificationChoice) -> Bool {
+        guard case .loaded(let settings) = notificationSettingsState, pendingCustomMode == nil, !isRestoringDefaultSetting else { return false }
+        return choice == (settings.isDefault ? .matchDefault : BillieNotificationChoice(mode: settings.mode))
+    }
+    
+    func isPending(choice: BillieNotificationChoice) -> Bool {
+        choice == .matchDefault ? isRestoringDefaultSetting : (pendingCustomMode != nil && pendingCustomMode == choice.mode)
+    }
+    
     func isSelected(mode: RoomNotificationModeProxy) -> Bool {
         if case .loaded(let settings) = notificationSettingsState, settings.mode == mode, pendingCustomMode == nil {
             return true
@@ -82,6 +92,7 @@ enum RoomNotificationSettingsScreenViewAction {
     case setCustomMode(RoomNotificationModeProxy)
     case customSettingFootnoteLinkTapped
     case deleteCustomSettingTapped
+    case setChoice(BillieNotificationChoice)
 }
 
 struct RoomNotificationSettingsScreenStrings {

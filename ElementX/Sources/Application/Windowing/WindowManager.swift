@@ -38,6 +38,9 @@ class WindowManager: SecureWindowManagerProtocol {
     /// A duration that allows window switching to wait a couple of frames to avoid a transition through black.
     private let windowHideDelay = Duration.milliseconds(33)
     
+    /// Watches the main scene's size so a phone in portrait always gets the one-screen-at-a-time layout.
+    private var geometryObservation: NSKeyValueObservation?
+    
     private var coordinators: [SecondaryWindowType: (coordinator: CoordinatorProtocol, flowCoordinator: FlowCoordinatorProtocol?)] = [:]
     
     init(appDelegate: AppDelegate) {
@@ -79,7 +82,31 @@ class WindowManager: SecureWindowManagerProtocol {
         alternateWindow = UIWindow(windowScene: scene)
         alternateWindow.tintColor = .compound.textActionPrimary
         
+        observePortraitLayout(on: scene)
+        
         delegate?.windowManagerDidConfigureWindows(self)
+    }
+    
+    /// Billie Chat X: a phone wide enough to report a regular width in portrait (e.g. a foldable
+    /// unfolded) gets the compact layout there, so the chat list and the chat are separate screens.
+    /// Landscape keeps the side-by-side split.
+    private func observePortraitLayout(on scene: UIWindowScene) {
+        guard UIDevice.current.userInterfaceIdiom == .phone else { return }
+        applyPortraitLayout(on: scene)
+        geometryObservation = scene.observe(\.effectiveGeometry, options: [.new]) { [weak self] scene, _ in
+            DispatchQueue.main.async { self?.applyPortraitLayout(on: scene) }
+        }
+    }
+    
+    private func applyPortraitLayout(on scene: UIWindowScene) {
+        let size = scene.coordinateSpace.bounds.size
+        let isPortrait = size.height > size.width
+        let isOverridden = scene.traitOverrides.contains(UITraitHorizontalSizeClass.self)
+        if isPortrait, !isOverridden {
+            scene.traitOverrides.horizontalSizeClass = .compact
+        } else if !isPortrait, isOverridden {
+            scene.traitOverrides.remove(UITraitHorizontalSizeClass.self)
+        }
     }
     
     func configure(withOpenWindowAction openWindowAction: OpenWindowAction,

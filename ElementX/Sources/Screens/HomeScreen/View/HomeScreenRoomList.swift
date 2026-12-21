@@ -35,7 +35,9 @@ struct HomeScreenRoomList: View {
         let showsFavouritesSection = !isFavouritesSectionHidden && context.viewState.selectedSpaceFilter == nil
         let favourites = showsFavouritesSection ? rooms.filter { $0.isFavourite && !$0.badges.isMuteShown && $0.inviter == nil } : []
         let unmuted = rooms.filter { !$0.badges.isMuteShown && !(showsFavouritesSection && $0.isFavourite && $0.inviter == nil) }
-        let muted = rooms.filter(\.badges.isMuteShown)
+        // Unfiltered, the section lists every muted chat; with a filter, space or search it keeps to the matching ones.
+        let isFiltering = context.viewState.bindings.filtersState.isFiltering || context.viewState.selectedSpaceFilter != nil || !context.viewState.bindings.searchQuery.isEmpty
+        let muted = isFiltering ? rooms.filter(\.badges.isMuteShown) : context.viewState.mutedRooms
         return Group {
             if !favourites.isEmpty {
                 favouritesHeader(count: favourites.count)
@@ -179,6 +181,10 @@ struct HomeScreenRoomList: View {
                             } label: {
                                 Label(L10n.commonFavourite, icon: \.favourite)
                             }
+                        }
+                        
+                        BillieNotificationMenu(mode: room.notificationMode) { mode in
+                            context.send(viewAction: .setNotificationMode(roomIdentifier: room.id, mode: mode))
                         }
                         
                         Button {

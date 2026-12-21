@@ -92,7 +92,9 @@ class UserSessionFlowCoordinator: FlowCoordinatorProtocol {
         
         navigationTabCoordinator = NavigationTabCoordinator()
         
-        let chatsSplitCoordinator = NavigationSplitCoordinator(placeholderCoordinator: PlaceholderScreenCoordinator(hideBrandChrome: flowParameters.userSession.userSettings.app.hideBrandChrome))
+        let chatsSplitCoordinator = NavigationSplitCoordinator(placeholderCoordinator: BillieLobbyCoordinator(kind: .chats,
+                                                                                                         clientProxy: flowParameters.userSession.clientProxy,
+                                                                                                         mediaProvider: flowParameters.userSession.mediaProvider))
         chatsTabFlowCoordinator = ChatsTabFlowCoordinator(navigationSplitCoordinator: chatsSplitCoordinator,
                                                           flowParameters: flowParameters)
         chatsTabDetails = .init(tag: HomeTab.chats,
@@ -103,7 +105,9 @@ class UserSessionFlowCoordinator: FlowCoordinatorProtocol {
         
         chatsTabDetails.navigationSplitCoordinator = chatsSplitCoordinator
         
-        let spacesSplitCoordinator = NavigationSplitCoordinator(placeholderCoordinator: PlaceholderScreenCoordinator(hideBrandChrome: flowParameters.userSession.userSettings.app.hideBrandChrome))
+        let spacesSplitCoordinator = NavigationSplitCoordinator(placeholderCoordinator: BillieLobbyCoordinator(kind: .spaces,
+                                                                                                         clientProxy: flowParameters.userSession.clientProxy,
+                                                                                                         mediaProvider: flowParameters.userSession.mediaProvider))
         spacesTabFlowCoordinator = SpacesTabFlowCoordinator(navigationSplitCoordinator: spacesSplitCoordinator,
                                                             flowParameters: flowParameters)
         spacesTabDetails = .init(tag: HomeTab.spaces,
@@ -254,6 +258,23 @@ class UserSessionFlowCoordinator: FlowCoordinatorProtocol {
         NotificationCenter.default.publisher(for: .billieSearchMessages)
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in self?.handleAppRoute(.search, animated: true) }
+            .store(in: &cancellables)
+        // Billie Chat X: there's no tab bar; the screens' header buttons switch tabs.
+        NotificationCenter.default.publisher(for: BillieTabSwitcher.selectTab)
+            .compactMap(BillieTabSwitcher.tab(from:))
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] tab in
+                guard let self else { return }
+                switch tab {
+                case .chats: navigationTabCoordinator.selectedTab = .chats
+                case .spaces: navigationTabCoordinator.selectedTab = .spaces
+                case .search: handleAppRoute(.search, animated: true)
+                }
+            }
+            .store(in: &cancellables)
+        NotificationCenter.default.publisher(for: BillieLobbyAction.selectSpace)
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in self?.navigationTabCoordinator.selectedTab = .spaces }
             .store(in: &cancellables)
         BillieCallWindow.shared.mediaProvider = flowParameters.userSession.mediaProvider
         BillieSettingsSync.shared.start(appSettings: flowParameters.userSession.userSettings.app)

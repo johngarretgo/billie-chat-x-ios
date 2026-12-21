@@ -318,6 +318,15 @@ class ChatsTabFlowCoordinator: FlowCoordinatorProtocol {
     }
     
     private func setupObservers() {
+        // Billie Chat X: Start chat from the lobby, only from the plain chat list (other states have no such transition).
+        NotificationCenter.default.publisher(for: BillieLobbyAction.startChat)
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in
+                guard let self, case .roomList = stateMachine.state else { return }
+                stateMachine.processEvent(.startStartChatFlow)
+            }
+            .store(in: &cancellables)
+        
         userSession.clientProxy.actionsPublisher
             .receive(on: DispatchQueue.main)
             .sink { [weak self] action in

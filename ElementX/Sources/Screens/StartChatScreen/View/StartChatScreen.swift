@@ -50,10 +50,8 @@ struct StartChatScreen: View {
     /// The content shown in the form when the search query is empty.
     @ViewBuilder
     private var mainContent: some View {
+        // Billie Chat X: company server only, so no room directory, app invite link or join by address.
         createRoomSection
-        roomDirectorySearch
-        inviteFriendsSection
-        joinRoomByAddressSection
         usersSection
     }
     

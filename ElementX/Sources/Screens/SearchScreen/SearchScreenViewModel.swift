@@ -25,6 +25,7 @@ class SearchScreenViewModel: SearchScreenViewModelType, SearchScreenViewModelPro
     private var loadingObservationTask: Task<Void, Never>?
     private var setQueryTask: Task<Void, Never>?
     private var peopleSearchTask: Task<Void, Never>?
+    private var directorySearchTask: Task<Void, Never>?
     private var mediaSearch: SearchScreenMediaSearch?
     /// Index results before the In, Has and Mentions checks, kept so a check can be re-run.
     private var unfilteredResults = [SearchServiceResult]()
@@ -149,6 +150,7 @@ class SearchScreenViewModel: SearchScreenViewModelType, SearchScreenViewModelPro
         loadingObservationTask?.cancel()
         setQueryTask?.cancel()
         peopleSearchTask?.cancel()
+        directorySearchTask?.cancel()
     }
     
     // MARK: - Public
@@ -198,6 +200,8 @@ class SearchScreenViewModel: SearchScreenViewModelType, SearchScreenViewModelPro
             searchPeople(term)
         case .searchFurtherBack:
             searchFurtherBack()
+        case .selectPerson(let userID):
+            Task { await openDirectChat(with: userID) }
         }
     }
     
@@ -209,6 +213,8 @@ class SearchScreenViewModel: SearchScreenViewModelType, SearchScreenViewModelPro
             setQueryTask?.cancel()
             state.searchedQueries.removeAll()
             roomSummaryProvider.setFilter(.excludeAll)
+            directorySearchTask?.cancel()
+            state.directoryPeople = []
             state.messages = []
             mediaSearch = nil
             state.mediaSearchInfo = nil
@@ -228,6 +234,7 @@ class SearchScreenViewModel: SearchScreenViewModelType, SearchScreenViewModelPro
         case .rooms:
             state.searchedQueries[mode] = searchQuery
             roomSummaryProvider.setFilter(searchQuery.isEmpty ? .excludeAll : .search(query: searchQuery))
+            searchDirectory(for: searchQuery)
         case .messages:
             let filters = state.filters
             mediaSearch = nil
@@ -335,6 +342,40 @@ class SearchScreenViewModel: SearchScreenViewModelType, SearchScreenViewModelPro
             if case .success(let results) = await clientProxy.searchUsers(searchTerm: trimmed, limit: 30), !Task.isCancelled {
                 state.filterPeople = results.results
             }
+        }
+    }
+    
+    /// Billie Chat X: looks the query up in the server's user directory (everyone on matrix.billease.ph).
+    private func searchDirectory(for query: String) {
+        directorySearchTask?.cancel()
+        let term = query.trimmingCharacters(in: .whitespaces)
+        guard term.count >= 2 else {
+            state.directoryPeople = []
+            return
+        }
+        directorySearchTask = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(300))
+            guard let self, !Task.isCancelled else { return }
+            guard case .success(let results) = await clientProxy.searchUsers(searchTerm: term, limit: 20), !Task.isCancelled else { return }
+            state.directoryPeople = results.results.filter { $0.id != clientProxy.userID }
+        }
+    }
+    
+    /// Opens the direct chat with the person, starting one if there isn't one yet.
+    private func openDirectChat(with userID: String) async {
+        if case .success(let roomID?) = clientProxy.directRoomForUserID(userID) {
+            actionsSubject.send(.presentRoom(roomID: roomID, eventID: nil))
+            return
+        }
+        let indicatorID = "\(Self.self)-StartChat"
+        userIndicatorController.submitIndicator(UserIndicator(id: indicatorID, type: .modal(progress: .indeterminate, interactiveDismissDisabled: true, allowsInteraction: false), title: L10n.commonLoading, persistent: true))
+        defer { userIndicatorController.retractIndicatorWithId(indicatorID) }
+        switch await clientProxy.createRoom(.directRoom(userID: userID)) {
+        case .success(let roomID):
+            actionsSubject.send(.presentRoom(roomID: roomID, eventID: nil))
+        case .failure(let error):
+            MXLog.error("Failed starting a direct chat: \(error)")
+            userIndicatorController.submitIndicator(UserIndicator(title: L10n.screenStartChatErrorStartingChat, icon: \.close))
         }
     }
     

@@ -270,11 +270,8 @@ private struct NavigationTabCoordinatorView<Tag: Hashable>: View {
     
     @ViewBuilder
     var tabView: some View {
-        if horizontalSizeClass == .regular, toolbarVerticalEdge == nil, #available(iOS 26, *) {
-            tabRailLayout
-        } else {
-            tabViewLayout
-        }
+        // Billie Chat X: never the rail, and the tab bar is hidden: screens switch tabs from their headers.
+        tabViewLayout
     }
     
     var tabRailLayout: some View {
@@ -306,7 +303,7 @@ private struct NavigationTabCoordinatorView<Tag: Hashable>: View {
                 Tab(value: module.details.tag, role: module.details.isSearch ? .search : nil) {
                     module.coordinator?.toPresentable()
                         .id(module.id)
-                        .toolbar(module.details.barVisibility(in: horizontalSizeClass), for: .tabBar)
+                        .toolbar(.hidden, for: .tabBar)
                 } label: {
                     Label {
                         Text(module.details.title)
