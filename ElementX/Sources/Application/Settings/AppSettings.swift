@@ -411,7 +411,8 @@ final nonisolated class AppSettings: @unchecked Sendable {
     @UserPreference(defaultValue: true)
     var galleryEnabled: Bool
     
-    @UserPreference(defaultValue: AppBuildType.current != .release)
+    // Billie Chat X: chats open at the first unread message, as in Billie Chat.
+    @UserPreference(defaultValue: true)
     var jumpToReadMarkerEnabled: Bool
     
     // Billie Chat X: link a new device with a QR code, as in Billie Chat.
