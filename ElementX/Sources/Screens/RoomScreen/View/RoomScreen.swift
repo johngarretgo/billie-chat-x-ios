@@ -134,7 +134,10 @@ struct RoomScreen: View {
                 }
             }
             .particleEffect(timelineContext.viewState.particleEffect)
-            .task(id: timelineContext.viewState.roomID) { await BillieThreadSummaries.shared.load(roomID: timelineContext.viewState.roomID) }
+            .task(id: timelineContext.viewState.roomID) {
+                await BillieThreadNames.shared.load(roomID: timelineContext.viewState.roomID)
+                await BillieThreadSummaries.shared.load(roomID: timelineContext.viewState.roomID)
+            }
             .navigationBarBackButtonHidden(isMessageSelectionActive)
             .toolbarRole(RoomHeaderView.toolbarRole)
             .fixesTitleViewOnCancelledPop()

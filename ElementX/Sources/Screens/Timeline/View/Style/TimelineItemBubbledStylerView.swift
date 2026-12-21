@@ -220,6 +220,32 @@ struct TimelineItemBubbledStylerView<Content: View>: View {
         }
     }
     
+    /// Billie Chat's label on a thread reply in the main chat: the thread's name; tap to open the thread.
+    @ViewBuilder
+    private var billieThreadLabel: some View {
+        if let rootID = timelineItem.properties.threadRootEventID {
+            Button {
+                context.send(viewAction: .displayThread(itemID: .event(uniqueID: .init(rootID), eventOrTransactionID: .eventID(rootID))))
+            } label: {
+                Label {
+                    Text(BillieThreadNames.shared.name(roomID: context.viewState.roomID, threadRootID: rootID)
+                        ?? BillieThreadSummaries.shared.rootTitle(roomID: context.viewState.roomID, rootEventID: rootID)
+                        ?? L10n.commonThread)
+                        .font(.compound.bodyXSSemibold)
+                        .foregroundStyle(.compound.textPrimary)
+                        .lineLimit(1)
+                } icon: {
+                    CompoundIcon(\.threads, size: .xSmall, relativeTo: .compound.bodyXS)
+                        .foregroundStyle(.compound.iconSecondary)
+                }
+                .labelStyle(.custom(spacing: 4))
+            }
+            .buttonStyle(.plain)
+        } else {
+            ThreadDecorator()
+        }
+    }
+    
     /// Billie Chat X: older threads come without a summary, so take one from the room's thread list.
     private var billieFallbackThreadSummary: TimelineItemThreadSummary? {
         guard let eventID = timelineItem.id.eventID else { return nil }
@@ -294,7 +320,7 @@ struct TimelineItemBubbledStylerView<Content: View>: View {
     var contentWithReply: some View {
         TimelineBubbleLayout(spacing: 8) {
             if !context.viewState.timelineKind.isThread, timelineItem.properties.isThreaded {
-                ThreadDecorator()
+                billieThreadLabel
                     .padding(.leading, 4)
                     .timelineBubbleLayoutSize(.natural)
             }

@@ -32,6 +32,13 @@ final class BillieThreadSummaries {
                        numberOfReplies: Int(item.numberOfReplies))
     }
     
+    /// The first line of a thread's root message, for labelling its replies.
+    func rootTitle(roomID: String, rootEventID: String) -> String? {
+        items[roomID]?[rootEventID]?.rootMessageDetails.message
+            .map { String($0.characters) }?
+            .split(whereSeparator: \.isNewline).first.map(String.init)
+    }
+    
     /// Loads the room's thread list (a few pages), at most once a minute.
     func load(roomID: String) async {
         if let last = loadedAt[roomID], Date.now.timeIntervalSince(last) < Self.refreshInterval { return }

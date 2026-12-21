@@ -51,7 +51,7 @@ struct TimelineItemMenuActionProvider {
             if let messageItem = item as? EventBasedMessageTimelineItemProtocol {
                 // If threads are enabled we will have the dedicated `replyInThread` action
                 // so there is no need to make the normal reply use the thread.
-                actions.append(.reply(isThread: areThreadsEnabled ? false : messageItem.properties.isThreaded))
+                actions.append(.reply(isThread: messageItem.properties.isThreaded))
             } else {
                 actions.append(.reply(isThread: false))
             }
