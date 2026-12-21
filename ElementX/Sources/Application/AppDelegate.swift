@@ -17,6 +17,10 @@ enum AppDelegateCallback {
 final class AppDelegate: NSObject, UIApplicationDelegate {
     let callbacks = PassthroughSubject<AppDelegateCallback, Never>()
     var orientationLock = UIInterfaceOrientationMask.all
+    /// Billie Chat X: the orientation held while the app is in the background, so app switcher snapshots don't
+    /// re-lay out the whole UI in the other orientation (that took over 10 s and the watchdog killed the app).
+    private var backgroundOrientationLock: UIInterfaceOrientationMask?
+    private var orientationObservers: [NSObjectProtocol] = []
     
     func application(_ application: UIApplication, configurationForConnecting connectingSceneSession: UISceneSession, options: UIScene.ConnectionOptions) -> UISceneConfiguration {
         // Add a SceneDelegate to the SwiftUI scene so that we can connect up the WindowManager.
@@ -28,6 +32,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         NSTextAttachment.registerViewProviderClass(PillAttachmentViewProvider.self, forFileType: InfoPlistReader.main.pillsUTType)
         NSTextAttachment.registerViewProviderClass(EmoticonAttachmentViewProvider.self, forFileType: InfoPlistReader.main.emoticonsUTType)
+        observeActiveStateForSnapshots()
         return true
     }
     
@@ -40,6 +45,45 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
     }
     
     func application(_ application: UIApplication, supportedInterfaceOrientationsFor window: UIWindow?) -> UIInterfaceOrientationMask {
-        orientationLock
+        backgroundOrientationLock ?? orientationLock
+    }
+    
+    private func observeActiveStateForSnapshots() {
+        let center = NotificationCenter.default
+        orientationObservers = [
+            center.addObserver(forName: UIApplication.willResignActiveNotification, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.holdCurrentOrientation() }
+            },
+            center.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.releaseHeldOrientation() }
+            }
+        ]
+    }
+    
+    private func holdCurrentOrientation() {
+        guard UIDevice.current.userInterfaceIdiom == .phone,
+              let scene = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first else { return }
+        let mask: UIInterfaceOrientationMask = switch scene.effectiveGeometry.interfaceOrientation {
+        case .landscapeLeft: .landscapeLeft
+        case .landscapeRight: .landscapeRight
+        case .portraitUpsideDown: .portraitUpsideDown
+        default: .portrait
+        }
+        backgroundOrientationLock = mask.intersection(orientationLock).isEmpty ? orientationLock : mask
+        updateSupportedOrientations(in: scene)
+    }
+    
+    private func releaseHeldOrientation() {
+        guard backgroundOrientationLock != nil else { return }
+        backgroundOrientationLock = nil
+        if let scene = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first {
+            updateSupportedOrientations(in: scene)
+        }
+    }
+    
+    private func updateSupportedOrientations(in scene: UIWindowScene) {
+        for window in scene.windows {
+            window.rootViewController?.setNeedsUpdateOfSupportedInterfaceOrientations()
+        }
     }
 }
