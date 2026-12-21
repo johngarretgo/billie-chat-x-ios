@@ -133,4 +133,23 @@ struct BillieFeaturesTests {
     func nextUnreadChatSkipsReadAndMutedChats() {
         #expect(BillieSpaceUnread.nextUnreadRoomID(in: [], summaries: []) == nil)
     }
+    
+    @Test
+    func userDirectoryResultsParse() {
+        let json: [String: Any] = ["results": [["user_id": "@me:x"],
+                                               ["user_id": "@ann:x", "display_name": "Ann", "avatar_url": "mxc://x/a"],
+                                               ["user_id": "@bob:x", "display_name": ""]]]
+        let people = BillieQuickSearch.parse(json, excluding: "@me:x")
+        #expect(people.map(\.id) == ["@ann:x", "@bob:x"])
+        #expect(people[0].displayName == "Ann")
+        #expect(people[1].displayName == nil)
+    }
+    
+    @Test
+    func htmlFilesAreRecognised() {
+        #expect(BillieHTMLSourceView.isHTML(filename: "report.HTML"))
+        #expect(BillieHTMLSourceView.isHTML(filename: "page.htm"))
+        #expect(!BillieHTMLSourceView.isHTML(filename: "notes.txt"))
+        #expect(!BillieHTMLSourceView.isHTML(filename: nil))
+    }
 }

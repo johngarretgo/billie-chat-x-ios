@@ -251,6 +251,10 @@ class UserSessionFlowCoordinator: FlowCoordinatorProtocol {
             .receive(on: DispatchQueue.main)
             .sink { [weak self] route in self?.handleAppRoute(route, animated: true) }
             .store(in: &cancellables)
+        NotificationCenter.default.publisher(for: .billieSearchMessages)
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in self?.handleAppRoute(.search, animated: true) }
+            .store(in: &cancellables)
         BillieSettingsSync.shared.start(appSettings: flowParameters.userSession.userSettings.app)
         
         chatsTabFlowCoordinator.actionsPublisher

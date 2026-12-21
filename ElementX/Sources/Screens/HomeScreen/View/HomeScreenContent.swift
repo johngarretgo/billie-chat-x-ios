@@ -66,6 +66,10 @@ struct HomeScreenContent: View {
                                     .background(Color.compound.bgCanvasDefault)
                                 }
                                 topSection
+                                if !context.searchQuery.isEmpty {
+                                    BillieQuickSearchRows(query: context.searchQuery, mediaProvider: context.mediaProvider)
+                                        .background(Color.compound.bgCanvasDefault)
+                                }
                             }
                         }
                     }

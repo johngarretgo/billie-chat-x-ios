@@ -85,6 +85,16 @@ class SearchScreenViewModel: SearchScreenViewModelType, SearchScreenViewModelPro
             }
             .store(in: &cancellables)
         
+        // Billie Chat X: "Search messages for …" from the chat list.
+        NotificationCenter.default.publisher(for: .billieSearchMessages)
+            .compactMap(BillieQuickSearch.query(from:))
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] query in
+                self?.state.bindings.searchMode = .messages
+                self?.state.bindings.searchQuery = query
+            }
+            .store(in: &cancellables)
+        
         searchService.paginationStatePublisher
             .receive(on: DispatchQueue.main)
             .sink { [weak self] paginationState in

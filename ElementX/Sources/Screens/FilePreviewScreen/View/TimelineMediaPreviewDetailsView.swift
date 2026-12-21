@@ -15,6 +15,7 @@ struct TimelineMediaPreviewDetailsView: View {
     @ObservedObject var context: TimelineMediaPreviewViewModel.Context
     var preferredColorScheme: ColorScheme? = .dark
     @Binding var sheetHeight: CGFloat
+    @State private var isShowingHTMLSource = false
     
     /// Approximate height of the navigation bar.
     private let topPadding: CGFloat = 72
@@ -24,6 +25,7 @@ struct TimelineMediaPreviewDetailsView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     details
+                    htmlSourceButton
                     actions
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -37,6 +39,11 @@ struct TimelineMediaPreviewDetailsView: View {
         .presentationDragIndicator(.visible)
         .presentationBackground(.compound.bgCanvasDefault)
         .presentationColorScheme(preferredColorScheme)
+        .sheet(isPresented: $isShowingHTMLSource) {
+            if let url = item.fileHandle?.url {
+                BillieHTMLSourceView(fileURL: url, filename: item.filename ?? "HTML")
+            }
+        }
         .sheet(item: $context.redactConfirmationItem) { item in
             TimelineMediaPreviewRedactConfirmationView(item: item,
                                                        context: context,
@@ -97,6 +104,23 @@ struct TimelineMediaPreviewDetailsView: View {
         }
         .padding(.bottom, 32)
         .padding(.horizontal, 16)
+    }
+    
+    /// Billie Chat X: switch from the rendered page to its source for HTML files.
+    @ViewBuilder
+    private var htmlSourceButton: some View {
+        if BillieHTMLSourceView.isHTML(filename: item.filename), item.fileHandle?.url != nil {
+            VStack(spacing: 0) {
+                Divider()
+                    .background(Color.compound.bgSubtlePrimary)
+                Button {
+                    isShowingHTMLSource = true
+                } label: {
+                    Label("View source", icon: \.code)
+                }
+                .buttonStyle(.menuSheet)
+            }
+        }
     }
     
     @ViewBuilder
