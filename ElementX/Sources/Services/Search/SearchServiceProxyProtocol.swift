@@ -22,6 +22,9 @@ protocol SearchServiceProxyProtocol {
     
     /// Loads the next page of results. No-ops if a page is already loading or the end has been reached.
     func paginate() async
+    
+    /// Turns a timeline event into a search result, for results found outside the index (e.g. media).
+    func makeResult(roomID: String, eventItem: EventTimelineItemProxy) -> SearchServiceResult?
 }
 
 struct SearchServiceResult {
@@ -30,6 +33,37 @@ struct SearchServiceResult {
     let sender: TimelineItemSender
     let content: TimelineEventContent
     let timestamp: Date
+}
+
+extension SearchServiceResult {
+    /// The plain text of a text-like message, for the search filters.
+    var textBody: String? {
+        guard case .message(let message) = content else { return nil }
+        switch message {
+        case .text(let content): return content.body
+        case .notice(let content): return content.body
+        case .emote(let content): return content.body
+        default: return nil
+        }
+    }
+    
+    /// The HTML of a text-like message, where mentions and links live.
+    var formattedBodyHTML: String? {
+        guard case .message(let message) = content else { return nil }
+        switch message {
+        case .text(let content): return content.formattedBodyHTMLString
+        case .emote(let content): return content.formattedBodyHTMLString
+        default: return nil
+        }
+    }
+    
+    var isMedia: Bool {
+        guard case .message(let message) = content else { return false }
+        switch message {
+        case .image, .video, .file, .audio, .gallery: return true
+        default: return false
+        }
+    }
 }
 
 enum SearchServicePaginationState: Equatable {

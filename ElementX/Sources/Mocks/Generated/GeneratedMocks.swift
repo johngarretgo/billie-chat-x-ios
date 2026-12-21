@@ -11972,6 +11972,20 @@ nonisolated class SearchServiceProxyMock: SearchServiceProxyProtocol, @unchecked
         paginateCallsCountLock.withLock { paginateUnderlyingCallsCount += 1 }
         await paginateClosure?()
     }
+    //MARK: - makeResult
+
+    var makeResultRoomIDEventItemCallsCount = 0
+    var makeResultRoomIDEventItemReturnValue: SearchServiceResult?
+    var makeResultRoomIDEventItemClosure: ((String, EventTimelineItemProxy) -> SearchServiceResult?)?
+
+    func makeResult(roomID: String, eventItem: EventTimelineItemProxy) -> SearchServiceResult? {
+        makeResultRoomIDEventItemCallsCount += 1
+        if let makeResultRoomIDEventItemClosure = makeResultRoomIDEventItemClosure {
+            return makeResultRoomIDEventItemClosure(roomID, eventItem)
+        } else {
+            return makeResultRoomIDEventItemReturnValue
+        }
+    }
 }
 nonisolated class SecureBackupControllerMock: SecureBackupControllerProtocol, @unchecked Sendable {
     var recoveryState: CurrentValuePublisher<SecureBackupRecoveryState, Never> {

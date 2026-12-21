@@ -24,6 +24,14 @@ class SearchScreenViewModel: SearchScreenViewModelType, SearchScreenViewModelPro
     private var searchModeObservationTask: Task<Void, Never>?
     private var loadingObservationTask: Task<Void, Never>?
     private var setQueryTask: Task<Void, Never>?
+    private var peopleSearchTask: Task<Void, Never>?
+    private var mediaSearch: SearchScreenMediaSearch?
+    /// Index results before the In, Has and Mentions checks, kept so a check can be re-run.
+    private var unfilteredResults = [SearchServiceResult]()
+    /// Pages fetched in a row because the checks removed most results; reset per query.
+    private var automaticPageCount = 0
+    private static let maximumAutomaticPages = 10
+    private static let minimumResultCount = 20
     
     private let actionsSubject: PassthroughSubject<SearchScreenViewModelAction, Never> = .init()
     var actionsPublisher: AnyPublisher<SearchScreenViewModelAction, Never> {
@@ -56,15 +64,12 @@ class SearchScreenViewModel: SearchScreenViewModelType, SearchScreenViewModelPro
             .sink { [weak self] results in
                 guard let self else { return }
                 // A previous query's fetch can complete after the field was cleared; drop its late results.
-                guard !state.bindings.searchQuery.isEmpty else {
-                    state.messages = []
+                guard state.isSearching, mediaSearch == nil else {
+                    if !state.isSearching { state.messages = [] }
                     return
                 }
-                state.messages = results.map { result in
-                    SearchScreenMessage(result,
-                                        roomSummary: clientProxy.roomSummaryForIdentifier(result.roomID),
-                                        isOutgoing: result.sender.id == clientProxy.userID)
-                }
+                unfilteredResults = results
+                showIndexResults()
             }
             .store(in: &cancellables)
         
@@ -119,6 +124,13 @@ class SearchScreenViewModel: SearchScreenViewModelType, SearchScreenViewModelPro
         
         updateRooms(with: roomSummaryProvider.roomListPublisher.value)
         state.breadcrumbs = makeBreadcrumbs(from: userSettings.account.searchBreadcrumbs)
+        
+        clientProxy.staticRoomSummaryProvider.roomListPublisher
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] summaries in
+                self?.updateFilterChoices(with: summaries)
+            }
+            .store(in: &cancellables)
     }
     
     isolated deinit {
@@ -126,6 +138,7 @@ class SearchScreenViewModel: SearchScreenViewModelType, SearchScreenViewModelPro
         searchModeObservationTask?.cancel()
         loadingObservationTask?.cancel()
         setQueryTask?.cancel()
+        peopleSearchTask?.cancel()
     }
     
     // MARK: - Public
@@ -160,22 +173,35 @@ class SearchScreenViewModel: SearchScreenViewModelType, SearchScreenViewModelPro
             case .rooms:
                 updateVisibleRange(edge: .bottom)
             case .messages:
+                guard mediaSearch == nil else { return }
                 Task { await searchService.paginate() }
             }
         case .cancel:
             actionsSubject.send(.cancel)
+        case .updateFilters(let filters):
+            state.filters = filters
+            if !filters.isEmpty {
+                state.bindings.searchMode = .messages
+            }
+            updateFilter(for: state.bindings.searchQuery, forced: true)
+        case .searchPeople(let term):
+            searchPeople(term)
+        case .searchFurtherBack:
+            searchFurtherBack()
         }
     }
     
     // MARK: - Private
     
     private func updateFilter(for searchQuery: String, forced: Bool = false) {
-        guard !searchQuery.isEmpty else {
+        guard state.isSearching else {
             // Supersede any in-flight query so its results can't land after a newer one's.
             setQueryTask?.cancel()
             state.searchedQueries.removeAll()
             roomSummaryProvider.setFilter(.excludeAll)
             state.messages = []
+            mediaSearch = nil
+            state.mediaSearchInfo = nil
             return
         }
         
@@ -183,23 +209,121 @@ class SearchScreenViewModel: SearchScreenViewModelType, SearchScreenViewModelPro
         // avoid one blocking the other; the other tab is (re)searched when it becomes active.
         let mode = state.bindings.searchMode
         // Skip a tab that already ran this query (e.g. switching back and forth) unless forced.
-        guard forced || state.searchedQueries[mode] != searchQuery else { return }
+        let searchKey = mode == .messages ? state.searchKey : searchQuery
+        guard forced || state.searchedQueries[mode] != searchKey else { return }
         
         setQueryTask?.cancel()
         setActiveTabLoading(true)
         switch mode {
         case .rooms:
             state.searchedQueries[mode] = searchQuery
-            roomSummaryProvider.setFilter(.search(query: searchQuery))
+            roomSummaryProvider.setFilter(searchQuery.isEmpty ? .excludeAll : .search(query: searchQuery))
         case .messages:
+            let filters = state.filters
+            mediaSearch = nil
+            state.mediaSearchInfo = nil
+            automaticPageCount = 0
             setQueryTask = Task { [weak self] in
                 // Debounce message queries; superseded keystrokes cancel this before it commits.
                 try? await Task.sleep(for: .milliseconds(250))
                 guard let self, !Task.isCancelled else { return }
-                state.searchedQueries[mode] = searchQuery
-                if case .failure = await searchService.setQuery(searchQuery), !Task.isCancelled {
+                state.searchedQueries[mode] = searchKey
+                if filters.needsMediaSearch {
+                    await runMediaSearch(term: searchQuery, filters: filters)
+                    return
+                }
+                let query = filters.isEmpty ? searchQuery : SearchScreenQueryBuilder.query(term: searchQuery, filters: filters)
+                if case .failure = await searchService.setQuery(query), !Task.isCancelled {
                     userIndicatorController.submitIndicator(.init(title: L10n.errorUnknown))
                 }
+            }
+        }
+    }
+    
+    // MARK: Filters
+    
+    /// Shows the index results that pass the In, Has and Mentions checks, fetching more pages while too few do.
+    private func showIndexResults() {
+        let filters = state.filters
+        let passing = unfilteredResults.filter { result in
+            filters.isEmpty || SearchScreenResultFilter.matches(roomID: result.roomID,
+                                                                body: result.textBody,
+                                                                formattedBodyHTML: result.formattedBodyHTML,
+                                                                isMedia: result.isMedia,
+                                                                filters: filters)
+        }
+        state.messages = passing.map(makeMessage)
+        
+        guard !filters.isEmpty,
+              passing.count < Self.minimumResultCount,
+              automaticPageCount < Self.maximumAutomaticPages,
+              searchService.paginationStatePublisher.value == .idle(endReached: false) else {
+            return
+        }
+        automaticPageCount += 1
+        Task { await searchService.paginate() }
+    }
+    
+    private func makeMessage(_ result: SearchServiceResult) -> SearchScreenMessage {
+        SearchScreenMessage(result,
+                            roomSummary: clientProxy.roomSummaryForIdentifier(result.roomID),
+                            isOutgoing: result.sender.id == clientProxy.userID)
+    }
+    
+    private func runMediaSearch(term: String, filters: SearchScreenFilters) async {
+        let search = SearchScreenMediaSearch(clientProxy: clientProxy, searchService: searchService, messageTypes: filters.mediaMessageTypes)
+        mediaSearch = search
+        state.messages = []
+        state.isLoadingMessages = true
+        let roomIDs = filters.roomIDs.isEmpty ? Array(state.filterRooms.prefix(SearchScreenMediaSearch.defaultRoomLimit).map(\.id)) : filters.roomIDs
+        state.mediaSearchInfo = .init(roomCount: roomIDs.count, canLoadMore: false, isLoading: true)
+        await search.start(roomIDs: roomIDs)
+        guard mediaSearch === search, !Task.isCancelled else { return }
+        showMediaResults(term: term, filters: filters)
+    }
+    
+    private func showMediaResults(term: String, filters: SearchScreenFilters) {
+        guard let mediaSearch else { return }
+        state.messages = mediaSearch.results(term: term, filters: filters).map(makeMessage)
+        state.isLoadingMessages = false
+        state.mediaSearchInfo = .init(roomCount: mediaSearch.roomCount, canLoadMore: mediaSearch.canLoadMore, isLoading: false)
+    }
+    
+    private func searchFurtherBack() {
+        guard let mediaSearch else { return }
+        let term = state.bindings.searchQuery
+        let filters = state.filters
+        state.mediaSearchInfo?.isLoading = true
+        Task { [weak self] in
+            await mediaSearch.loadMore()
+            guard let self, self.mediaSearch === mediaSearch else { return }
+            showMediaResults(term: term, filters: filters)
+        }
+    }
+    
+    private func updateFilterChoices(with summaries: [RoomSummary]) {
+        let joined = summaries.filter(\.isJoined)
+        state.filterRooms = joined.map(SearchScreenRoom.init)
+        // Until the user types a name, suggest the people from direct chats.
+        if peopleSearchTask == nil {
+            var seen = Set<String>()
+            state.filterPeople = joined.filter(\.isDirect).flatMap(\.heroes).filter { seen.insert($0.id).inserted }
+        }
+    }
+    
+    private func searchPeople(_ term: String) {
+        peopleSearchTask?.cancel()
+        let trimmed = term.trimmingCharacters(in: .whitespaces)
+        guard !trimmed.isEmpty else {
+            peopleSearchTask = nil
+            updateFilterChoices(with: clientProxy.staticRoomSummaryProvider.roomListPublisher.value)
+            return
+        }
+        peopleSearchTask = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(250))
+            guard let self, !Task.isCancelled else { return }
+            if case .success(let results) = await clientProxy.searchUsers(searchTerm: trimmed, limit: 30), !Task.isCancelled {
+                state.filterPeople = results.results
             }
         }
     }

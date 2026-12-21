@@ -59,6 +59,9 @@ struct SearchScreen: View {
                 .padding(.bottom, 8)
             }
             
+            // Billie Chat X: message search filters, shown before typing too so filters alone can search.
+            SearchScreenFilterBar(context: context)
+            
             switch context.viewState.bindings.searchMode {
             case .rooms:
                 if context.viewState.rooms.isEmpty {
@@ -142,7 +145,17 @@ struct SearchScreen: View {
     
     @ViewBuilder
     private var emptyState: some View {
-        if context.viewState.isSearching, context.viewState.bindings.searchMode == .messages {
+        if context.viewState.isSearching, context.viewState.bindings.searchMode == .messages, !context.viewState.filters.isEmpty {
+            VStack(spacing: 16) {
+                TitleAndIcon(title: L10n.commonNoResults,
+                             subtitle: "No messages match these filters.",
+                             icon: \.search,
+                             iconStyle: .defaultSolid)
+                mediaSearchFooter
+            }
+            .frame(maxWidth: .infinity)
+            .padding(40)
+        } else if context.viewState.isSearching, context.viewState.bindings.searchMode == .messages {
             SearchScreenMessagesNoResultsView(query: context.searchQuery) { isPresentingHistoryLimitSheet = true }
         } else if context.viewState.isSearching {
             TitleAndIcon(title: L10n.commonNoResults,
@@ -199,8 +212,40 @@ struct SearchScreen: View {
                         }
                     }
             }
+            mediaSearchFooter
+                .listRowSeparator(.hidden)
         }
         .compoundList(.plain)
+    }
+    
+    /// Says how far media search reached, with a way to look further back.
+    @ViewBuilder
+    private var mediaSearchFooter: some View {
+        if let info = context.viewState.mediaSearchInfo, !info.isLoading || !context.viewState.messages.isEmpty {
+            VStack(spacing: 8) {
+                Text(info.canLoadMore
+                    ? "Searched recent media in \(info.roomCount) chats on this device. Older media may not be loaded yet."
+                    : "Searched all media in \(info.roomCount) chats.")
+                    .font(.compound.bodySM)
+                    .foregroundStyle(.compound.textSecondary)
+                    .multilineTextAlignment(.center)
+                if info.canLoadMore {
+                    Button {
+                        context.send(viewAction: .searchFurtherBack)
+                    } label: {
+                        if info.isLoading {
+                            ProgressView()
+                        } else {
+                            Text("Search further back")
+                        }
+                    }
+                    .buttonStyle(.compound(.secondary, size: .medium))
+                    .disabled(info.isLoading)
+                }
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 16)
+        }
     }
     
     private var breadcrumbsList: some View {

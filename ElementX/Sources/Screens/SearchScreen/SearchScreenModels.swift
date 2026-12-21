@@ -36,15 +36,27 @@ struct SearchScreenViewState: BindableState {
     var isLoadingMessages = false
     /// The query each mode last searched, so switching modes only re-searches when the query changed.
     var searchedQueries: [SearchScreenMode: String] = [:]
+    /// Billie Chat X: From, In, Has, Mentions and Date filters for message search.
+    var filters = SearchScreenFilters()
+    /// The chats the In filter offers and the people the From and Mentions filters suggest.
+    var filterRooms = [SearchScreenRoom]()
+    var filterPeople = [UserProfile]()
+    /// Set while media (Has image, video or file) is searched on this device.
+    var mediaSearchInfo: SearchScreenMediaSearchInfo?
     var bindings: SearchScreenViewStateBindings
     
     var isSearching: Bool {
-        !bindings.searchQuery.isEmpty
+        !bindings.searchQuery.isEmpty || !filters.isEmpty
     }
     
     /// Whether the current search mode is yet to search the query, e.g. right after switching modes.
     var isSearchPending: Bool {
-        isSearching && searchedQueries[bindings.searchMode] != bindings.searchQuery
+        isSearching && searchedQueries[bindings.searchMode] != searchKey
+    }
+    
+    /// What the messages tab last searched: the query and the filters.
+    var searchKey: String {
+        filters.isEmpty ? bindings.searchQuery : "\(bindings.searchQuery)|\(filters.cacheKey)"
     }
 }
 
@@ -63,6 +75,9 @@ enum SearchScreenViewAction: CustomStringConvertible {
     case reachedTop
     case reachedBottom
     case cancel
+    case updateFilters(SearchScreenFilters)
+    case searchPeople(String)
+    case searchFurtherBack
     
     var description: String {
         switch self {
@@ -75,6 +90,9 @@ enum SearchScreenViewAction: CustomStringConvertible {
         case .reachedTop: "reachedTop"
         case .reachedBottom: "reachedBottom"
         case .cancel: "cancel"
+        case .updateFilters: "updateFilters"
+        case .searchPeople: "searchPeople"
+        case .searchFurtherBack: "searchFurtherBack"
         }
     }
 }
@@ -208,4 +226,23 @@ struct SearchScreenMediaPreview: Equatable {
     let title: String
     let details: String
     let kind: Kind
+}
+
+/// How far media search reached, shown under the results.
+struct SearchScreenMediaSearchInfo: Equatable {
+    var roomCount: Int
+    var canLoadMore: Bool
+    var isLoading: Bool
+}
+
+extension SearchScreenFilters {
+    /// A string that changes whenever the filters do.
+    nonisolated var cacheKey: String {
+        let dateKey = dates.map { "\($0.dateOperator.rawValue)\($0.day.timeIntervalSince1970)" }
+        return [senders.joined(separator: ","),
+                roomIDs.joined(separator: ","),
+                has.map(\.rawValue).joined(separator: ","),
+                mentions.joined(separator: ","),
+                dateKey.joined(separator: ",")].joined(separator: ";")
+    }
 }

@@ -105,39 +105,50 @@ class SearchServiceProxy: SearchServiceProxyProtocol {
         resultsSubject.send(results)
     }
     
+    func makeResult(roomID: String, eventItem: EventTimelineItemProxy) -> SearchServiceResult? {
+        guard let eventID = eventItem.id.eventID,
+              let content = makeContent(eventItem.content, senderID: eventItem.sender.id, senderDisplayName: eventItem.sender.displayName) else {
+            return nil
+        }
+        return SearchServiceResult(roomID: roomID,
+                                   eventID: eventID,
+                                   sender: eventItem.sender,
+                                   content: content,
+                                   timestamp: eventItem.timestamp)
+    }
+    
     private func makeResult(_ searchResult: MatrixRustSDK.SearchServiceResult) -> SearchServiceResult? {
         switch searchResult {
         case .message(let roomID, let result):
             let sender = TimelineItemSender(senderID: result.sender, senderProfile: result.senderProfile)
-            
-            let content: TimelineEventContent
-            switch result.content {
-            case .msgLike(let msgLike):
-                switch msgLike.kind {
-                case .message(let msg):
-                    content = .message(timelineItemFactory.buildMessageTimelineItemContent(messageType: msg.msgType,
-                                                                                           senderID: result.sender,
-                                                                                           senderDisplayName: sender.displayName))
-                case .poll(let question, _, _, _, _, _, _):
-                    content = .poll(question: question)
-                case .sticker(let body, _, _):
-                    content = .message(.text(.init(body: body)))
-                case .redacted:
-                    content = .redacted
-                case .liveLocation:
-                    content = .liveLocation
-                default:
-                    return nil
-                }
-            default:
+            guard let content = makeContent(result.content, senderID: result.sender, senderDisplayName: sender.displayName) else {
                 return nil
             }
-            
             return SearchServiceResult(roomID: roomID,
                                        eventID: result.eventId,
                                        sender: sender,
                                        content: content,
                                        timestamp: Date(timeIntervalSince1970: TimeInterval(result.timestamp) / 1000))
+        }
+    }
+    
+    private func makeContent(_ content: TimelineItemContent, senderID: String, senderDisplayName: String?) -> TimelineEventContent? {
+        guard case .msgLike(let msgLike) = content else { return nil }
+        switch msgLike.kind {
+        case .message(let msg):
+            return .message(timelineItemFactory.buildMessageTimelineItemContent(messageType: msg.msgType,
+                                                                                senderID: senderID,
+                                                                                senderDisplayName: senderDisplayName))
+        case .poll(let question, _, _, _, _, _, _):
+            return .poll(question: question)
+        case .sticker(let body, _, _):
+            return .message(.text(.init(body: body)))
+        case .redacted:
+            return .redacted
+        case .liveLocation:
+            return .liveLocation
+        default:
+            return nil
         }
     }
 }
