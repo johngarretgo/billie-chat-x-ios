@@ -13,6 +13,8 @@ struct TimelineItemBubbledStylerView<Content: View>: View {
     @EnvironmentObject private var context: TimelineViewModel.Context
     @Environment(\.timelineGroupStyle) private var timelineGroupStyle
     @Environment(\.focussedEventID) private var focussedEventID
+    /// Billie Chat X: compact style (like Billie Chat's Modern), every message on the left without bubbles.
+    @AppStorage(BillieAppearance.compactKey) private var isCompact = false
     
     let timelineItem: EventBasedTimelineItemProtocol
     let adjustedDeliveryStatus: TimelineItemDeliveryStatus?
@@ -71,7 +73,11 @@ struct TimelineItemBubbledStylerView<Content: View>: View {
                 selectionIndicator
             }
             
-            bubble
+            if isCompact {
+                compactRow
+            } else {
+                bubble
+            }
         }
         .padding(EdgeInsets(top: 1, leading: 8, bottom: 1, trailing: 8))
         .highlightedTimelineItem(isFocussed)
@@ -137,6 +143,54 @@ struct TimelineItemBubbledStylerView<Content: View>: View {
         }
     }
     
+    /// Billie Chat X compact row: avatar beside the first message of a group, the name above it, no bubbles.
+    private var compactRow: some View {
+        HStack(alignment: .top, spacing: 10) {
+            if shouldShowSenderDetails {
+                TimelineSenderAvatarView(timelineItem: timelineItem)
+                    .accessibilityHidden(true)
+                    .onTapGesture {
+                        context.send(viewAction: .tappedOnSenderDetails(sender: timelineItem.sender))
+                    }
+            } else {
+                Color.clear
+                    .frame(width: Avatars.Size.user(on: .timeline).value, height: 1)
+            }
+            
+            VStack(alignment: .leading, spacing: 2) {
+                if shouldShowSenderDetails {
+                    compactHeader
+                }
+                messageBubbleWithReactions
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                HStack(spacing: 0) {
+                    Spacer()
+                    TimelineItemStatusView(timelineItem: timelineItem, adjustedDeliveryStatus: adjustedDeliveryStatus)
+                        .environmentObject(context)
+                }
+            }
+        }
+        .padding(.horizontal, bubbleHorizontalPadding)
+        .padding(.top, shouldShowSenderDetails ? 10 : 0)
+    }
+    
+    private var compactHeader: some View {
+        HStack(spacing: 6) {
+            Text(timelineItem.sender.displayName ?? timelineItem.sender.id)
+                .font(.compound.bodyMDSemibold)
+                .foregroundStyle(.compound.decorativeColor(for: timelineItem.sender.id).text)
+            if let statusEmoji = timelineItem.sender.status.displayed?.emoji {
+                Text(String(statusEmoji))
+                    .font(.compound.bodyMDSemibold)
+            }
+        }
+        .lineLimit(1)
+        .accessibilityHidden(true)
+        .onTapGesture {
+            context.send(viewAction: .tappedOnSenderDetails(sender: timelineItem.sender))
+        }
+    }
+    
     @ViewBuilder
     private var header: some View {
         if shouldShowSenderDetails {
@@ -190,7 +244,7 @@ struct TimelineItemBubbledStylerView<Content: View>: View {
                 TimelineReactionsView(context: context,
                                       itemID: timelineItem.id,
                                       reactions: timelineItem.properties.reactions,
-                                      isLayoutRTL: timelineItem.isOutgoing)
+                                      isLayoutRTL: timelineItem.isOutgoing && !isCompact)
                     // Workaround to stop the message long press stealing the touch from the reaction buttons
                     .onTapGesture { }
                     .accessibilityHidden(isMessageSelectionActive)
@@ -284,7 +338,7 @@ struct TimelineItemBubbledStylerView<Content: View>: View {
                     macContextMenu
                 }
             }
-            .pinnedIndicator(isPinned: isPinned, isOutgoing: timelineItem.isOutgoing)
+            .pinnedIndicator(isPinned: isPinned, isOutgoing: timelineItem.isOutgoing && !isCompact)
             .padding(.top, messageBubbleTopPadding)
     }
     
@@ -312,8 +366,8 @@ struct TimelineItemBubbledStylerView<Content: View>: View {
                                   hasContentScanningFailure: hasContentScanningFailure,
                                   context: context)
             .bubbleBackground(isOutgoing: timelineItem.isOutgoing,
-                              insets: timelineItem.bubbleInsets(hasContentScanningFailure: hasContentScanningFailure),
-                              color: hasContentScanningFailure ? .compound.bgCriticalSubtle : timelineItem.bubbleBackgroundColor,
+                              insets: isCompact && !hasContentScanningFailure ? timelineItem.compactInsets : timelineItem.bubbleInsets(hasContentScanningFailure: hasContentScanningFailure),
+                              color: hasContentScanningFailure ? .compound.bgCriticalSubtle : (isCompact ? timelineItem.compactBackgroundColor : timelineItem.bubbleBackgroundColor),
                               borderColor: hasContentScanningFailure ? .compound.borderCriticalSubtle : nil)
     }
     
@@ -355,12 +409,12 @@ struct TimelineItemBubbledStylerView<Content: View>: View {
     }
     
     private var messageBubbleTopPadding: CGFloat {
-        guard timelineItem.isOutgoing || isDM else { return 0 }
+        guard !isCompact, timelineItem.isOutgoing || isDM else { return 0 }
         return timelineGroupStyle == .single || timelineGroupStyle == .first ? 8 : 0
     }
     
     private var alignment: HorizontalAlignment {
-        timelineItem.isOutgoing ? .trailing : .leading
+        timelineItem.isOutgoing && !isCompact ? .trailing : .leading
     }
     
     private var shouldShowSenderDetails: Bool {
@@ -369,6 +423,22 @@ struct TimelineItemBubbledStylerView<Content: View>: View {
 }
 
 private extension EventBasedTimelineItemProtocol {
+    /// Billie Chat X compact style: no bubble, except polls keep a card.
+    var compactBackgroundColor: Color? {
+        self is PollRoomTimelineItem ? .compound._bgBubbleIncoming : nil
+    }
+    
+    var compactInsets: EdgeInsets {
+        switch self {
+        case is PollRoomTimelineItem:
+            .init(top: 12, leading: 12, bottom: 4, trailing: 12)
+        case is ImageRoomTimelineItem, is VideoRoomTimelineItem, is StickerRoomTimelineItem:
+            .init(top: 2, leading: 0, bottom: 2, trailing: 0)
+        default:
+            .init(top: 1, leading: 0, bottom: 1, trailing: 8)
+        }
+    }
+    
     var bubbleBackgroundColor: Color? {
         let defaultColor: Color = isOutgoing ? .compound._bgBubbleOutgoing : .compound._bgBubbleIncoming
         

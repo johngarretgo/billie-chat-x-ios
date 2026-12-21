@@ -2956,6 +2956,7 @@
                   "children": [
                     { "path": "BillieAccount.swift", "target-membership": [ "ElementX/compile-sources" ] },
                     { "path": "BillieActiveThreads.swift", "target-membership": [ "ElementX/compile-sources" ] },
+                    { "path": "BillieAppearance.swift", "target-membership": [ "ElementX/compile-sources" ] },
                     { "path": "BillieCustomEmoji.swift", "target-membership": [ "ElementX/compile-sources" ] },
                     { "path": "BillieGIFs.swift", "target-membership": [ "ElementX/compile-sources" ] },
                     { "path": "BillieHomeHeader.swift", "target-membership": [ "ElementX/compile-sources" ] },

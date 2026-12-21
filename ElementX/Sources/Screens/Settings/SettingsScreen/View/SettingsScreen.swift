@@ -26,6 +26,8 @@ struct SettingsScreen: View {
             
             accountSettingsSection
             
+            BillieAppearanceSection()
+            
             signOutSection
             
             appSettingsSection
