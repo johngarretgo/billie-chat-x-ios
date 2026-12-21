@@ -252,7 +252,8 @@ final class RoomScreenViewModelTests {
     func callButtonVisibility() async throws {
         // Given a room screen with no ongoing call.
         let elementCallService = ElementCallServiceMock(.init())
-        let roomProxyMock = JoinedRoomProxyMock(.init(id: "MyRoomID"))
+        // Billie Chat X: call buttons only show in direct chats.
+        let roomProxyMock = JoinedRoomProxyMock(.init(id: "MyRoomID", isDirect: true, members: [.mockMe, .mockAlice]))
         let viewModel = RoomScreenViewModel(userSession: UserSessionMock(.init(elementCallService: elementCallService)),
                                             roomProxy: roomProxyMock,
                                             initialSelectedPinnedEventID: nil,

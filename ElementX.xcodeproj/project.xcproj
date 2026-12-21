@@ -144,6 +144,12 @@
       },
     }, {
       "kind": "remote",
+      "repository": "https://github.com/livekit/webrtc-xcframework",
+      "version": {
+        "version": "150.7871.10",
+      },
+    }, {
+      "kind": "remote",
       "repository": "https://github.com/lukaskubanek/LoremSwiftum",
       "version": {
         "version": "2.2.3",
@@ -1300,6 +1306,12 @@
                         },
                       ],
                     },
+                  ],
+                }, {
+                  "kind": "group",
+                  "path": "BillieCallScreen",
+                  "children": [
+                    { "path": "BillieCallScreen.swift", "target-membership": [ "ElementX/compile-sources" ] },
                   ],
                 }, {
                   "kind": "group",
@@ -2957,6 +2969,15 @@
                     { "path": "BillieSpaces.swift", "target-membership": [ "ElementX/compile-sources" ] },
                     { "path": "BillieThreadNames.swift", "target-membership": [ "ElementX/compile-sources" ] },
                     { "path": "Emoticons.swift", "target-membership": [ "ElementX/compile-sources" ] },
+                    {
+                      "kind": "group",
+                      "path": "Calls",
+                      "children": [
+                        { "path": "BillieCallSignaling.swift", "target-membership": [ "ElementX/compile-sources" ] },
+                        { "path": "BillieDirectCalls.swift", "target-membership": [ "ElementX/compile-sources" ] },
+                        { "path": "BillieWebRTCSession.swift", "target-membership": [ "ElementX/compile-sources" ] },
+                      ],
+                    },
                   ],
                 }, {
                   "kind": "group",
@@ -4999,6 +5020,10 @@
           "package": "swift-ogg",
           "product-name": "SwiftOGG",
           "build-phase": { "build-phase": "frameworks" },
+        }, {
+          "package": "webrtc-xcframework",
+          "product-name": "LiveKitWebRTC",
+          "build-phase": { "build-phase": "frameworks" },
         },
       ],
       "build-settings": {
@@ -5620,7 +5645,7 @@
     "CLASSIC_APP_KEYCHAIN_ACCESS_GROUP_IDENTIFIER": "$(DEVELOPMENT_TEAM).im.vector.app.keychain.shared",
     "CLASSIC_APP_KEYCHAIN_SERVICE_IDENTIFIER": "im.vector.app.encryption-manager-service",
     "COPY_PHASE_STRIP": "NO",
-    "CURRENT_PROJECT_VERSION": "10",
+    "CURRENT_PROJECT_VERSION": "11",
     "DEBUG_INFORMATION_FORMAT[config=Debug]": "dwarf",
     "DEBUG_INFORMATION_FORMAT[config=Release]": "dwarf-with-dsym",
     "DEVELOPMENT_TEAM": "DBJ7NGX7H7",

@@ -152,4 +152,50 @@ struct BillieFeaturesTests {
         #expect(!BillieHTMLSourceView.isHTML(filename: "notes.txt"))
         #expect(!BillieHTMLSourceView.isHTML(filename: nil))
     }
+    
+    @Test
+    func callInviteRoundTrips() throws {
+        let sdp = "v=0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\nm=video 9 UDP/TLS/RTP/SAVPF 96\r\n"
+        let content = BillieCallSignaling.invite(callID: "c1", partyID: "p1", sdp: sdp, invitee: "@bob:x", isVideo: true)
+        #expect(content["version"] as? String == "1")
+        #expect(content["lifetime"] as? Int == 60000)
+        let metadata = try #require(content["org.matrix.msc3077.sdp_stream_metadata"] as? [String: [String: Any]])
+        #expect(metadata["billie-stream"]?["purpose"] as? String == "m.usermedia")
+        #expect(BillieCallSignaling.parse(type: "m.call.invite", content: content)
+            == .invite(callID: "c1", partyID: "p1", sdp: sdp, isVideo: true, lifetime: 60000, invitee: "@bob:x"))
+    }
+    
+    @Test
+    func callEventsFromBillieChatParse() {
+        // As matrix-js-sdk sends them (version may be the string "1").
+        let candidates: [String: Any] = ["call_id": "c1", "party_id": "web", "version": "1",
+                                         "candidates": [["candidate": "candidate:1 1 udp 2122260223 10.0.0.2 5000 typ host", "sdpMid": "0", "sdpMLineIndex": 0],
+                                                        ["candidate": "", "sdpMid": "0", "sdpMLineIndex": 0]]]
+        #expect(BillieCallSignaling.parse(type: "m.call.candidates", content: candidates)
+            == .candidates(callID: "c1", partyID: "web",
+                           candidates: [.init(candidate: "candidate:1 1 udp 2122260223 10.0.0.2 5000 typ host", sdpMid: "0", sdpMLineIndex: 0)]))
+        #expect(BillieCallSignaling.parse(type: "m.call.hangup", content: ["call_id": "c1", "party_id": "web", "reason": "user_busy"])
+            == .hangup(callID: "c1", partyID: "web", reason: "user_busy"))
+        #expect(BillieCallSignaling.parse(type: "m.call.select_answer", content: ["call_id": "c1", "party_id": "web", "selected_party_id": "me"])
+            == .selectAnswer(callID: "c1", partyID: "web", selectedPartyID: "me"))
+        #expect(BillieCallSignaling.parse(type: "m.call.negotiate", content: ["call_id": "c1", "party_id": "web",
+                                                                              "description": ["type": "offer", "sdp": "x"]])
+            == .negotiate(callID: "c1", partyID: "web", type: "offer", sdp: "x"))
+        #expect(BillieCallSignaling.parse(type: "m.call.answer", content: ["call_id": "c1"]) == nil)
+        #expect(BillieCallSignaling.parse(type: "m.room.message", content: ["call_id": "c1"]) == nil)
+    }
+    
+    @Test
+    func voiceOffersAreNotVideo() {
+        #expect(!BillieCallSignaling.sdpHasVideo("v=0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\n"))
+        #expect(!BillieCallSignaling.sdpHasVideo("m=audio 9 RTP 111\r\nm=video 0 RTP 96\r\n"))
+        #expect(BillieCallSignaling.sdpHasVideo("m=audio 9 RTP 111\r\nm=video 9 RTP 96\r\n"))
+    }
+    
+    @Test
+    func callDurationFormats() {
+        let start = Date(timeIntervalSince1970: 0)
+        #expect(BillieCallScreen.duration(from: start, to: start.addingTimeInterval(65)) == "1:05")
+        #expect(BillieCallScreen.duration(from: start, to: start.addingTimeInterval(3725)) == "1:02:05")
+    }
 }

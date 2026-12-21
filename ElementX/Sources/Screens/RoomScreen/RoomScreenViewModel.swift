@@ -94,7 +94,11 @@ class RoomScreenViewModel: RoomScreenViewModelType, RoomScreenViewModelProtocol 
         case .displayRoomDetails:
             actionsSubject.send(.displayRoomDetails)
         case .displayCall(let isVoiceCall):
-            elementCallService.requestCall(roomProxy: roomProxy, isVoiceCall: isVoiceCall)
+            // Billie Chat X: only 1:1 calls in direct chats, the classic way (works with Billie Chat).
+            if state.isDM {
+                let roomID = roomProxy.id
+                Task { await BillieDirectCalls.shared.startCall(roomID: roomID, isVideo: !isVoiceCall) }
+            }
             actionsSubject.send(.removeComposerFocus)
             analyticsService.trackInteraction(name: .MobileRoomCallButton)
         case .footerViewAction(let action):

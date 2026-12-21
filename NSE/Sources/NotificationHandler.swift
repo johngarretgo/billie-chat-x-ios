@@ -159,8 +159,11 @@ nonisolated class NotificationHandler {
                                                     roomDisplayName: itemProxy.roomDisplayName,
                                                     receiverID: itemProxy.receiverID,
                                                     callIntent: callIntent)
+            case .callInvite:
+                // Billie Chat X: a 1:1 call from Billie Chat or Billie Chat X; show it while it can still be answered (60 s).
+                let age = Date.now.timeIntervalSince1970 - Double(event.timestamp()) / 1000
+                return age < 60 ? .shouldDisplay : .unsupportedShouldDiscard
             case .callAnswer,
-                 .callInvite,
                  .callHangup,
                  .callCandidates,
                  .keyVerificationReady,

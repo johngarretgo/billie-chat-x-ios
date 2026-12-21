@@ -255,6 +255,7 @@ targets:
       embed: true
     - package: ElementCall
       product: ElementCall
+    - package: LiveKitWebRTC
     - package: PostHog
     - package: SwiftState
     - package: GZIP

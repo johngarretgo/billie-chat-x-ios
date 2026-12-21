@@ -103,10 +103,8 @@ struct RoomDetailsScreenViewState: BindableState {
     
     var shortcuts: [RoomDetailsScreenViewShortcut] {
         var shortcuts: [RoomDetailsScreenViewShortcut] = [.mute]
-        if !ProcessInfo.processInfo.isiOSAppOnMac || isNativeCallingEnabled, isCallingEnabled, canJoinCall {
-            if isDirect {
-                shortcuts.append(.voiceCall)
-            }
+        if isCallingEnabled, isDirect {
+            shortcuts.append(.voiceCall)
             shortcuts.append(.videoCall)
         }
         // The invite flow is different for DMs

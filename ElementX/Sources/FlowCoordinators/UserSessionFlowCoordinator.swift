@@ -255,6 +255,7 @@ class UserSessionFlowCoordinator: FlowCoordinatorProtocol {
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in self?.handleAppRoute(.search, animated: true) }
             .store(in: &cancellables)
+        BillieCallWindow.shared.mediaProvider = flowParameters.userSession.mediaProvider
         BillieSettingsSync.shared.start(appSettings: flowParameters.userSession.userSettings.app)
         
         chatsTabFlowCoordinator.actionsPublisher

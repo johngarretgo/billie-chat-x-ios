@@ -67,7 +67,7 @@ struct RoomScreenViewState: BindableState {
     /// Whether or not the user is already part of a call in another room.
     var isParticipatingInOngoingCall = false
     var shouldShowCallButton: Bool {
-        isCallingEnabled && !isParticipatingInOngoingCall // Hide the join call button when already in the call
+        isDM && isCallingEnabled && !isParticipatingInOngoingCall // Hide the join call button when already in the call
     }
     
     /// Whether the current room is a DM

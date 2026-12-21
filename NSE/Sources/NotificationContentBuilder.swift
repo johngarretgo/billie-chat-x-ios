@@ -76,7 +76,8 @@ nonisolated struct NotificationContentBuilder {
                 case .poll(let question):
                     notificationContent.body = L10n.commonPollSummary(question)
                 case .callInvite:
-                    notificationContent.body = L10n.commonUnsupportedCall
+                    notificationContent.body = "Incoming call. Open the app to answer."
+                    notificationContent.interruptionLevel = .timeSensitive
                 case .rtcNotification:
                     notificationContent.body = L10n.notificationIncomingCall
                 default:

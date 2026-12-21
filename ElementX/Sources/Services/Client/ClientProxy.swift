@@ -295,6 +295,10 @@ class ClientProxy: ClientProxyProtocol {
                                        }, accessToken: {
                                            try? accountDataClient.session().accessToken
                                        })
+        // Billie Chat X: classic 1:1 calls in direct chats.
+        BillieDirectCalls.shared.configure(ownUserID: (try? client.userId()) ?? "",
+                                           rooms: { [client] in client.rooms() },
+                                           room: { [client] roomID in try? client.getRoom(roomId: roomID) })
         BillieAccount.shared.roomProvider = { [weak self] roomID in
             guard case let .joined(roomProxy) = await self?.roomForIdentifier(roomID) else { return nil }
             return roomProxy
