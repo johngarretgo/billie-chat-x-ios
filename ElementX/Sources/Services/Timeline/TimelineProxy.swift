@@ -482,8 +482,13 @@ final class TimelineProxy: TimelineProxyProtocol {
             MXLog.info("Sending message")
         }
         
-        let messageContent = buildMessageContentFor(Emoticons.replace(in: message, skippingCode: html),
-                                                    html: html.map { Emoticons.replace(in: $0, skippingCode: $0) },
+        let plainMessage = Emoticons.replace(in: message, skippingCode: html)
+        var htmlMessage = html.map { Emoticons.replace(in: $0, skippingCode: $0) }
+        if let customEmojiHTML = await BillieCustomEmoji.shared.htmlReplacingShortcodes(plain: plainMessage, html: htmlMessage) {
+            htmlMessage = customEmojiHTML
+        }
+        let messageContent = buildMessageContentFor(plainMessage,
+                                                    html: htmlMessage,
                                                     intentionalMentions: intentionalMentions.toRustMentions())
         
         do {

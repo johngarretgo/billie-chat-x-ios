@@ -1303,6 +1303,18 @@
                   ],
                 }, {
                   "kind": "group",
+                  "path": "BillieEditHistory",
+                  "children": [
+                    { "path": "BillieEditHistorySheet.swift", "target-membership": [ "ElementX/compile-sources" ] },
+                  ],
+                }, {
+                  "kind": "group",
+                  "path": "BillieExpressionSheet",
+                  "children": [
+                    { "path": "BillieExpressionSheet.swift", "target-membership": [ "ElementX/compile-sources" ] },
+                  ],
+                }, {
+                  "kind": "group",
                   "path": "BlockedUsersScreen",
                   "children": [
                     { "path": "BlockedUsersScreenCoordinator.swift", "target-membership": [ "ElementX/compile-sources" ] },
@@ -2917,7 +2929,14 @@
                   "kind": "group",
                   "path": "Billie",
                   "children": [
+                    { "path": "BillieAccount.swift", "target-membership": [ "ElementX/compile-sources" ] },
+                    { "path": "BillieCustomEmoji.swift", "target-membership": [ "ElementX/compile-sources" ] },
+                    { "path": "BillieGIFs.swift", "target-membership": [ "ElementX/compile-sources" ] },
+                    { "path": "BillieImages.swift", "target-membership": [ "ElementX/compile-sources" ] },
+                    { "path": "BillieMessageActions.swift", "target-membership": [ "ElementX/compile-sources" ] },
                     { "path": "BilliePresence.swift", "target-membership": [ "ElementX/compile-sources" ] },
+                    { "path": "BillieRecentStickers.swift", "target-membership": [ "ElementX/compile-sources" ] },
+                    { "path": "BillieThreadNames.swift", "target-membership": [ "ElementX/compile-sources" ] },
                     { "path": "Emoticons.swift", "target-membership": [ "ElementX/compile-sources" ] },
                   ],
                 }, {
@@ -3978,6 +3997,7 @@
             { "path": "target.yml", "target-membership": [ "ElementX/resources" ] },
           ],
         },
+        { "path": "<PROJECT>/ElementX/BillieStickers", "target-membership": [ "ElementX/resources" ] },
       ],
     }, {
       "kind": "group",
@@ -5581,7 +5601,7 @@
     "CLASSIC_APP_KEYCHAIN_ACCESS_GROUP_IDENTIFIER": "$(DEVELOPMENT_TEAM).im.vector.app.keychain.shared",
     "CLASSIC_APP_KEYCHAIN_SERVICE_IDENTIFIER": "im.vector.app.encryption-manager-service",
     "COPY_PHASE_STRIP": "NO",
-    "CURRENT_PROJECT_VERSION": "6",
+    "CURRENT_PROJECT_VERSION": "7",
     "DEBUG_INFORMATION_FORMAT[config=Debug]": "dwarf",
     "DEBUG_INFORMATION_FORMAT[config=Release]": "dwarf-with-dsym",
     "DEVELOPMENT_TEAM": "DBJ7NGX7H7",

@@ -21,12 +21,15 @@ class ThreadTimelineScreenViewModel: ThreadTimelineScreenViewModelType, ThreadTi
     }
     
     init(roomProxy: JoinedRoomProxyProtocol,
-         userSession: UserSessionProtocol) {
+         userSession: UserSessionProtocol,
+         threadRootEventID: String? = nil) {
         self.roomProxy = roomProxy
         self.userSession = userSession
         
         super.init(initialViewState: ThreadTimelineScreenViewState(roomTitle: roomProxy.infoPublisher.value.displayNameOrID,
                                                                    roomAvatar: roomProxy.infoPublisher.value.avatar), mediaProvider: userSession.mediaProvider)
+        state.roomID = roomProxy.id
+        state.threadRootEventID = threadRootEventID
         
         roomProxy.infoPublisher
             .receive(on: DispatchQueue.main)

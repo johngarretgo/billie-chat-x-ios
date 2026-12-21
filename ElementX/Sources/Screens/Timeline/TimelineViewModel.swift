@@ -272,6 +272,10 @@ class TimelineViewModel: TimelineViewModelType, TimelineViewModelProtocol {
             composerFocusedSubject.send(isFocused)
         case .voiceMessage(let voiceMessageAction):
             processVoiceMessageAction(voiceMessageAction)
+        case .sendBillieSticker(let choice):
+            sendBillieSticker(choice)
+        case .sendGIF(let gif):
+            sendGIF(gif)
         case .contentChanged(let isEmpty):
             guard userSettings.account.sharePresence else {
                 return
@@ -1218,6 +1222,42 @@ private extension TimelineViewModel {
                     self?.displayErrorToast(L10n.errorUnknown)
                 }
             }
+        }
+    }
+}
+
+// MARK: - Billie stickers and GIFs
+
+private extension TimelineViewModel {
+    func sendBillieSticker(_ choice: BillieStickerChoice) {
+        Task { [weak self, timelineController] in
+            let image: ImagePack.Image? = switch choice {
+            case .billie(let billieImage): await BillieImages.packImage(for: billieImage)
+            case .pack(let packImage): packImage
+            }
+            guard let image else {
+                self?.displayErrorToast(L10n.errorUnknown)
+                return
+            }
+            if case .failure = await timelineController.sendSticker(image) {
+                self?.displayErrorToast(L10n.errorUnknown)
+                return
+            }
+            await BillieRecentStickers.record(image)
+        }
+    }
+    
+    func sendGIF(_ gif: BillieGIF) {
+        Task { [weak self, timelineController, mediaProvider = context.mediaProvider] in
+            guard let prepared = await BillieGIFs.prepareForSending(gif, mediaProvider: mediaProvider) else {
+                self?.displayErrorToast(L10n.errorUnknown)
+                return
+            }
+            if case .failure = await timelineController.sendGIF(fileURL: prepared.file, thumbnailURL: prepared.thumbnail, imageInfo: prepared.info) {
+                self?.displayErrorToast(L10n.errorUnknown)
+                return
+            }
+            await BillieGIFs.recordRecent(gif)
         }
     }
 }

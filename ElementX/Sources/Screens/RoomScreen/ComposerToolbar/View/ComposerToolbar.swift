@@ -19,6 +19,7 @@ struct ComposerToolbar: View {
     
     @FocusState private var composerFocused: Bool
     @State private var frame: CGRect = .zero
+    @State private var billieExpressionTab: BillieExpressionTab?
     
     /// - When Liquid Glass is available, the buttons and composer are all 44pt x 44pt.
     /// - On iOS 18 and below, the main buttons are 30pt x 30pt and the composer is 42pt high, so some
@@ -83,6 +84,48 @@ struct ComposerToolbar: View {
         }
         .disabled(!context.viewState.canSend)
         .alert(item: $context.alertInfo)
+        .sheet(item: $billieExpressionTab) { tab in
+            BillieExpressionSheet(tab: tab,
+                                  emojiProvider: context.viewState.billieEmojiProvider,
+                                  imagePackProvider: context.viewState.billieImagePackProvider,
+                                  mediaProvider: context.mediaProvider,
+                                  onInsertText: { context.send(viewAction: .insertText($0)) },
+                                  onSendSticker: { context.send(viewAction: .sendBillieSticker($0)) },
+                                  onSendGIF: { context.send(viewAction: .sendGIF($0)) })
+        }
+    }
+    
+    /// Billie Chat's separate Emoji, Sticker and GIF buttons.
+    private var billieExpressionButtons: some View {
+        HStack(spacing: 2) {
+            billieExpressionButton(.emoji, label: "Emoji") {
+                CompoundIcon(\.reaction, size: .medium, relativeTo: .compound.headingLG)
+            }
+            billieExpressionButton(.sticker, label: L10n.commonSticker) {
+                CompoundIcon(\.sticker, size: .medium, relativeTo: .compound.headingLG)
+            }
+            billieExpressionButton(.gif, label: "GIF") {
+                Text("GIF")
+                    .font(.system(size: 10, weight: .heavy))
+                    .padding(.horizontal, 3)
+                    .padding(.vertical, 3)
+                    .overlay(RoundedRectangle(cornerRadius: 4).stroke(lineWidth: 1.6))
+            }
+        }
+        .foregroundStyle(.compound.iconSecondary)
+    }
+    
+    private func billieExpressionButton(_ tab: BillieExpressionTab, label: String, @ViewBuilder icon: () -> some View) -> some View {
+        Button {
+            context.composerFocused = false
+            billieExpressionTab = tab
+        } label: {
+            icon()
+                .frame(width: 30, height: 36)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
     }
     
     private var suggestionView: some View {
@@ -139,6 +182,10 @@ struct ComposerToolbar: View {
                         .scaledPadding(.vertical, buttonVerticalPadding, relativeTo: .compound.headingLG)
                 }
                 messageComposer
+                if !context.composerFormattingEnabled {
+                    billieExpressionButtons
+                        .scaledPadding(.vertical, buttonVerticalPadding, relativeTo: .compound.headingLG)
+                }
             }
             .opacity(context.viewState.isVoiceMessageModeActivated ? 0 : 1)
             

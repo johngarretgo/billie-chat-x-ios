@@ -89,6 +89,9 @@ protocol JoinedRoomProxyProtocol: RoomProxyProtocol {
     
     func loadOrFetchEventDetails(for eventID: String) async -> Result<TimelineEvent, RoomProxyError>
     
+    /// Billie Chat X: the original text of a message and each of its edits, oldest first.
+    func editHistory(for eventID: String) async -> [BillieEditVersion]
+    
     func messageFilteredTimeline(focus: TimelineFocus,
                                  allowedMessageTypes: [TimelineAllowedMessageType],
                                  presentation: TimelineKind.MediaPresentation) async -> Result<TimelineProxyProtocol, RoomProxyError>

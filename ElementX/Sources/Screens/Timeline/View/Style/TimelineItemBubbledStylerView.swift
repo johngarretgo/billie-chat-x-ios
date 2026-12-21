@@ -199,9 +199,21 @@ struct TimelineItemBubbledStylerView<Content: View>: View {
             if context.viewState.areThreadsEnabled,
                !context.viewState.timelineKind.isThread,
                let threadSummary = timelineItem.properties.threadSummary {
-                TimelineThreadSummaryView(threadSummary: threadSummary) {
-                    context.send(viewAction: .displayThread(itemID: timelineItem.id))
+                VStack(alignment: .leading, spacing: 2) {
+                    // Billie Chat: the thread's name, when someone named it.
+                    if let eventID = timelineItem.id.eventID,
+                       let threadName = BillieThreadNames.shared.name(roomID: context.viewState.roomID, threadRootID: eventID) {
+                        Label(threadName, icon: \.threads)
+                            .font(.compound.bodySMSemibold)
+                            .foregroundStyle(.compound.textPrimary)
+                            .lineLimit(1)
+                            .padding(.horizontal, 4)
+                    }
+                    TimelineThreadSummaryView(threadSummary: threadSummary) {
+                        context.send(viewAction: .displayThread(itemID: timelineItem.id))
+                    }
                 }
+                .task { await BillieThreadNames.shared.load(roomID: context.viewState.roomID) }
                 .padding(5)
                 .accessibilityHidden(isMessageSelectionActive)
             }

@@ -82,12 +82,15 @@ struct ExpressionPickerEmojiViewData: Identifiable {
 enum ExpressionPickerItem: Hashable {
     case emoji(String)
     case customImage(ImagePack.Image)
+    /// A built-in Billie react, uploaded when it is first used.
+    case billie(BillieImage)
     
     /// The reaction key: the emoji itself or the `mxc://` URL of the custom image.
     var key: String {
         switch self {
         case .emoji(let emoji): emoji
         case .customImage(let image): image.mediaSource.url.absoluteString
+        case .billie(let image): BillieImages.reactKey(for: image)
         }
     }
 }

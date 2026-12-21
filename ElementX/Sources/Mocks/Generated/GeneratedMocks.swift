@@ -6207,6 +6207,10 @@ nonisolated class InvitedRoomProxyMock: InvitedRoomProxyProtocol, @unchecked Sen
     }
 }
 nonisolated class JoinedRoomProxyMock: JoinedRoomProxyProtocol, @unchecked Sendable {
+    nonisolated(unsafe) var editHistoryReturnValue: [BillieEditVersion] = []
+    func editHistory(for eventID: String) async -> [BillieEditVersion] {
+        editHistoryReturnValue
+    }
     var infoPublisher: CurrentValuePublisher<RoomInfoProxyProtocol, Never> {
         get { return underlyingInfoPublisher }
         set(value) { underlyingInfoPublisher = value }
@@ -13176,6 +13180,12 @@ nonisolated class TimelineControllerFactoryMock: TimelineControllerFactoryProtoc
     }
 }
 nonisolated class TimelineControllerMock: TimelineControllerProtocol, @unchecked Sendable {
+    nonisolated(unsafe) var sendGIFCallsCount = 0
+    nonisolated(unsafe) var sendGIFReturnValue: Result<Void, TimelineControllerError> = .success(())
+    func sendGIF(fileURL: URL, thumbnailURL: URL, imageInfo: ImageInfo) async -> Result<Void, TimelineControllerError> {
+        sendGIFCallsCount += 1
+        return sendGIFReturnValue
+    }
     var timelineKind: TimelineKind {
         get { return underlyingTimelineKind }
         set(value) { underlyingTimelineKind = value }

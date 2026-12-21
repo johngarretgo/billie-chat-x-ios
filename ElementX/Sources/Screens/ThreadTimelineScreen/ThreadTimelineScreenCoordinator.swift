@@ -57,7 +57,8 @@ final class ThreadTimelineScreenCoordinator: CoordinatorProtocol {
     init(parameters: ThreadTimelineScreenCoordinatorParameters) {
         userSettings = parameters.userSession.userSettings
         
-        viewModel = ThreadTimelineScreenViewModel(roomProxy: parameters.roomProxy, userSession: parameters.userSession)
+        let threadRootEventID: String? = if case let .thread(rootEventID) = parameters.timelineController.timelineKind { rootEventID } else { nil }
+        viewModel = ThreadTimelineScreenViewModel(roomProxy: parameters.roomProxy, userSession: parameters.userSession, threadRootEventID: threadRootEventID)
         
         timelineViewModel = TimelineViewModel(roomProxy: parameters.roomProxy,
                                               focussedEventID: parameters.focussedEventID,
@@ -85,7 +86,8 @@ final class ThreadTimelineScreenCoordinator: CoordinatorProtocol {
                                                      userSettings: parameters.userSession.userSettings,
                                                      analyticsService: parameters.analytics,
                                                      composerDraftService: parameters.composerDraftService,
-                                                     imagePackProvider: parameters.userSession.clientProxy.imagePackProvider(roomID: parameters.roomProxy.id))
+                                                     imagePackProvider: parameters.userSession.clientProxy.imagePackProvider(roomID: parameters.roomProxy.id),
+                                                         emojiProvider: parameters.emojiProvider)
     }
     
     func start() {

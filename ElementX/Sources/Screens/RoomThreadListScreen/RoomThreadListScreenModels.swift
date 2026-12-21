@@ -13,6 +13,7 @@ enum RoomThreadListScreenViewModelAction {
 
 struct RoomThreadListScreenViewState: BindableState {
     var items = [RoomThreadListItem]()
+    var roomID = ""
     
     var isPaginating = false
     

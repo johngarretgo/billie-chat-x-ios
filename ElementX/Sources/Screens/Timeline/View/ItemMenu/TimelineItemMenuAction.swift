@@ -27,6 +27,9 @@ struct TimelineItemMenuActions {
         self.secondaryActions = secondaryActions
         
         var frequentlyUsed: OrderedSet<TimelineItemMenuReaction> = [
+            // Billie Chat: two Billie reacts first.
+            .init(key: BillieImages.reactKeyPrefix + "billie-thumbsup", symbol: .handThumbsup),
+            .init(key: BillieImages.reactKeyPrefix + "billie-love", symbol: .heart),
             .init(key: "👍️", symbol: .handThumbsup),
             .init(key: "👎️", symbol: .handThumbsdown),
             .init(key: "🎉", symbol: .partyPopper),
@@ -81,6 +84,14 @@ enum TimelineItemMenuAction: Identifiable, Hashable {
     /// Billie Chat X: save the message to Bookmarks, or remove it.
     case bookmark
     case removeBookmark
+    /// Billie Chat X: mark the chat unread from this message; it reopens here.
+    case markUnreadHere
+    /// Billie Chat X: add a sticker to your own pack.
+    case stealSticker
+    /// Billie Chat X: add a GIF to your favourite GIFs.
+    case favouriteGIF
+    /// Billie Chat X: show the earlier versions of an edited message.
+    case editHistory
     
     var id: Self {
         self
@@ -198,6 +209,14 @@ enum TimelineItemMenuAction: Identifiable, Hashable {
             Label("Bookmark", icon: \.favourite)
         case .removeBookmark:
             Label("Remove bookmark", icon: \.favouriteSolid)
+        case .markUnreadHere:
+            Label("Mark unread", icon: \.markAsUnread)
+        case .stealSticker:
+            Label("Steal sticker", icon: \.sticker)
+        case .favouriteGIF:
+            Label("Favourite GIF", icon: \.favourite)
+        case .editHistory:
+            Label("Edit history", icon: \.history)
         }
     }
 }

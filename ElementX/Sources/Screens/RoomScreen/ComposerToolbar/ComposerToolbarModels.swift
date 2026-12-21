@@ -36,6 +36,15 @@ enum ComposerToolbarViewModelAction {
     case voiceMessage(ComposerToolbarVoiceMessageAction)
     
     case contentChanged(isEmpty: Bool)
+    
+    case sendBillieSticker(BillieStickerChoice)
+    case sendGIF(BillieGIF)
+}
+
+/// A sticker picked in the Billie expression sheet: a built-in Billie sticker (uploaded on first use) or one from an image pack.
+enum BillieStickerChoice: Hashable {
+    case billie(BillieImage)
+    case pack(ImagePack.Image)
 }
 
 enum ComposerToolbarViewAction {
@@ -51,6 +60,9 @@ enum ComposerToolbarViewAction {
     case enableTextFormatting
     case composerAction(action: ComposerAction)
     case selectedSuggestion(_ suggestion: SuggestionItem)
+    case insertText(String)
+    case sendBillieSticker(BillieStickerChoice)
+    case sendGIF(BillieGIF)
     
     case voiceMessage(ComposerToolbarVoiceMessageAction)
     
@@ -70,6 +82,9 @@ enum ComposerAttachmentType {
 
 struct ComposerToolbarViewState: BindableState {
     let wysiwygViewModel: WysiwygComposerViewModel
+    /// For the Billie Emoji / Sticker / GIF sheet.
+    var billieEmojiProvider: EmojiProviderProtocol?
+    var billieImagePackProvider: ImagePackProviderProtocol?
     
     var composerMode: ComposerMode = .default
     /// The message that the voice message being recorded replies to.

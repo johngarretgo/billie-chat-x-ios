@@ -50,6 +50,9 @@ struct ExpressionPickerScreen: View {
                                                           placeholder: { Color.clear })
                                                 .frame(width: isStickerPicker ? stickerSize : imageSize,
                                                        height: isStickerPicker ? stickerSize : imageSize)
+                                        case .billie(let image):
+                                            BillieLocalImage(image: image)
+                                                .frame(width: imageSize, height: imageSize)
                                         }
                                     }
                                     .padding(9.0)
@@ -86,6 +89,7 @@ struct ExpressionPickerScreen: View {
         let name = switch item {
         case .emoji(let emoji): emoji
         case .customImage(let image): image.body
+        case .billie(let image): image.body
         }
         
         if context.viewState.mode == .sticker {

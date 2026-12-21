@@ -12,6 +12,7 @@ import WysiwygComposer
 
 struct TimelineView: View {
     @ObservedObject var timelineContext: TimelineViewModel.Context
+    @Bindable private var billieSheets = BillieTimelineSheets.shared
     
     var body: some View {
         TimelineViewRepresentable()
@@ -26,6 +27,7 @@ struct TimelineView: View {
                 ManageRoomMemberSheetView(context: $0.context)
             }
             .sheet(item: $timelineContext.debugInfo) { TimelineItemDebugView(info: $0) }
+            .sheet(item: $billieSheets.editHistory) { BillieEditHistorySheet(request: $0) }
             .sheet(item: $timelineContext.redactConfirmationInfo) { info in
                 RedactConfirmationView { reason in
                     timelineContext.send(viewAction: .redactConfirmed(itemID: info.id, reason: reason))

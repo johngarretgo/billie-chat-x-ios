@@ -71,7 +71,8 @@ final class ComposerToolbarViewModel: ComposerToolbarViewModelType, ComposerTool
          userSettings: UserSettings,
          analyticsService: AnalyticsServiceProtocol,
          composerDraftService: ComposerDraftServiceProtocol,
-         imagePackProvider: ImagePackProviderProtocol? = nil) {
+         imagePackProvider: ImagePackProviderProtocol? = nil,
+         emojiProvider: EmojiProviderProtocol? = nil) {
         self.initialText = initialText
         self.wysiwygViewModel = wysiwygViewModel
         self.completionSuggestionService = completionSuggestionService
@@ -89,6 +90,9 @@ final class ComposerToolbarViewModel: ComposerToolbarViewModelType, ComposerTool
                                                               bindings: .init()),
                    mediaProvider: mediaProvider)
         
+        state.billieEmojiProvider = emojiProvider
+        state.billieImagePackProvider = imagePackProvider
+        
         state.keyCommands = [
             .enter { [weak self] in
                 self?.process(viewAction: .sendMessage)
@@ -98,6 +102,7 @@ final class ComposerToolbarViewModel: ComposerToolbarViewModelType, ComposerTool
         if let imagePackProvider {
             Task { [weak self] in
                 guard case let .success(packs) = await imagePackProvider.imagePacks() else { return }
+                BillieCustomEmoji.shared.update(packs: packs)
                 self?.state.hasStickerPacks = packs.contains { $0.isStickerPack && !$0.images.isEmpty }
             }
         }
@@ -247,6 +252,12 @@ final class ComposerToolbarViewModel: ComposerToolbarViewModelType, ComposerTool
         case .attach(let attachment):
             state.bindings.composerFocused = false
             actionsSubject.send(.attach(attachment))
+        case .insertText(let text):
+            insertText(text)
+        case .sendBillieSticker(let choice):
+            actionsSubject.send(.sendBillieSticker(choice))
+        case .sendGIF(let gif):
+            actionsSubject.send(.sendGIF(gif))
         case .handlePasteOrDrop(let providers):
             actionsSubject.send(.handlePasteOrDrop(providers: providers))
         case .enableTextFormatting:
@@ -554,8 +565,39 @@ final class ComposerToolbarViewModel: ComposerToolbarViewModelType, ComposerTool
         }
     }
     
+    /// Inserts text (an emoji or a `:shortcode:`) at the cursor.
+    private func insertText(_ text: String) {
+        if context.composerFormattingEnabled {
+            _ = wysiwygViewModel.replaceText(range: wysiwygViewModel.attributedContent.selection, replacementText: text)
+            wysiwygViewModel.applyAtributedContent()
+        } else {
+            let attributedString = NSMutableAttributedString(attributedString: state.bindings.plainComposerText)
+            let range = state.bindings.selectedRange
+            let safeRange = NSRange(location: min(range.location, attributedString.length),
+                                    length: max(0, min(range.length, attributedString.length - min(range.location, attributedString.length))))
+            attributedString.replaceCharacters(in: safeRange, with: text)
+            state.bindings.plainComposerText = attributedString
+            state.bindings.selectedRange = NSRange(location: safeRange.location + (text as NSString).length, length: 0)
+        }
+    }
+    
+    private func replaceSuggestion(_ suggestion: SuggestionItem, with text: String) {
+        if context.composerFormattingEnabled {
+            _ = wysiwygViewModel.replaceText(range: suggestion.range, replacementText: text)
+            wysiwygViewModel.applyAtributedContent()
+        } else {
+            let attributedString = NSMutableAttributedString(attributedString: state.bindings.plainComposerText)
+            guard NSMaxRange(suggestion.range) <= attributedString.length else { return }
+            attributedString.replaceCharacters(in: suggestion.range, with: text)
+            state.bindings.plainComposerText = attributedString
+            state.bindings.selectedRange = NSRange(location: suggestion.range.location + (text as NSString).length, length: 0)
+        }
+    }
+    
     private func handleSuggestion(_ suggestion: SuggestionItem) {
         switch suggestion.suggestionType {
+        case let .customEmoji(entry):
+            replaceSuggestion(suggestion, with: ":\(entry.shortcode): ")
         case let .user(user):
             guard let url = permalinkBuilder.fromUserID(user.id) else {
                 MXLog.error("Could not build user permalink")

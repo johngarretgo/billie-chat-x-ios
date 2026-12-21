@@ -70,7 +70,17 @@ class ExpressionPickerScreenViewModel: ExpressionPickerScreenViewModelType, Expr
         
         let emojiCategories = await emojiProvider.categories(searchString: searchString)
             .filter { $0.id != EmojiCategory.frequentlyUsedCategoryIdentifier }
-        let categories = filter(imagePacks: imagePacks, searchString: searchString) + convert(emojiCategories: emojiCategories)
+        var categories = filter(imagePacks: imagePacks, searchString: searchString) + convert(emojiCategories: emojiCategories)
+        if state.mode == .reaction {
+            // Billie Chat: Billie reacts come first, quick reacts at the front.
+            let quick = BillieImages.quickReacts
+            let ordered = quick + BillieImages.reacts.filter { !quick.contains($0) }
+            let matching = searchString.isBlank ? ordered : ordered.filter { $0.shortcode.localizedCaseInsensitiveContains(searchString) }
+            if !matching.isEmpty {
+                let emojis = matching.map { ExpressionPickerEmojiViewData(id: "billie-reacts-\($0.shortcode)", item: .billie($0)) }
+                categories.insert(ExpressionPickerEmojiCategoryViewData(id: "billie-reacts", emojis: emojis, customName: "Billie reacts"), at: 0)
+            }
+        }
         
         let itemsByKey = Dictionary(categories.flatMap(\.emojis).map { ($0.item.key, $0.item) }) { first, _ in first }
         let frequentlyUsed = emojiProvider.frequentlyUsedSystemEmojis().prefix(20).compactMap { key in

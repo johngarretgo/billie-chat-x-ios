@@ -227,6 +227,33 @@ class JoinedRoomProxy: JoinedRoomProxyProtocol {
         }
     }
     
+    func editHistory(for eventID: String) async -> [BillieEditVersion] {
+        do {
+            let result = try await room.loadOrFetchEventWithRelations(eventId: eventID, relationFilter: [.replacement])
+            let versions = ([result.event] + result.relatedEvents).compactMap { event -> BillieEditVersion? in
+                guard case let .messageLike(content) = try? event.content(),
+                      case let .roomMessage(messageType, _) = content else { return nil }
+                let body: String? = switch messageType {
+                case .text(let text): text.body
+                case .emote(let emote): emote.body
+                case .notice(let notice): notice.body
+                default: nil
+                }
+                guard var body else { return nil }
+                if event.eventId() != eventID, body.hasPrefix("* ") {
+                    body.removeFirst(2)
+                }
+                return BillieEditVersion(id: event.eventId(), senderID: event.senderId(),
+                                         date: Date(timeIntervalSince1970: TimeInterval(event.timestamp()) / 1000), body: body,
+                                         isOriginal: event.eventId() == eventID)
+            }
+            return versions.sorted { $0.isOriginal != $1.isOriginal ? $0.isOriginal : $0.date < $1.date }
+        } catch {
+            MXLog.error("Failed loading the edit history of \(eventID): \(error)")
+            return []
+        }
+    }
+    
     func messageFilteredTimeline(focus: TimelineFocus,
                                  allowedMessageTypes: [TimelineAllowedMessageType],
                                  presentation: TimelineKind.MediaPresentation) async -> Result<any TimelineProxyProtocol, RoomProxyError> {

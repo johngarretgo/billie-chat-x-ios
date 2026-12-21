@@ -5,6 +5,7 @@
 //
 
 @testable import ElementX
+import SwiftUI
 import Testing
 
 struct BillieFeaturesTests {
@@ -25,5 +26,58 @@ struct BillieFeaturesTests {
         #expect(Emoticons.replace(in: "see (option B) :)x", skippingCode: nil) == "see (option B) :)x")
         #expect(Emoticons.replace(in: "`:)` stays", skippingCode: nil) == "`:)` stays")
         #expect(Emoticons.replace(in: "https://x.com :)", skippingCode: nil) == "https://x.com :)")
+    }
+    
+    @Test
+    func billieImagesAreBundled() {
+        #expect(BillieImages.stickers.count == 17)
+        #expect(BillieImages.emojis.count == 56)
+        #expect(BillieImages.reacts.count == 25)
+        #expect(BillieImages.reacts.allSatisfy { $0.fileURL != nil })
+        #expect(BillieImage(kind: .react, shortcode: "billie-love").savedKey == "billie-reacts@2/billie-love")
+        #expect(BillieImage(kind: .sticker, shortcode: "billie-lol").savedKey == "billie-stickers/billie-lol")
+    }
+    
+    @Test
+    func billieReactKeysRoundTrip() {
+        let love = BillieImage(kind: .react, shortcode: "billie-love")
+        #expect(BillieImages.react(forKey: BillieImages.reactKey(for: love)) == love)
+        #expect(BillieImages.react(forKey: "👍") == nil)
+    }
+    
+    @Test
+    func packEmojiShortcodesBecomeInlineImages() async throws {
+        let source = try MediaSourceProxy(url: #require(URL(string: "mxc://matrix.billease.ph/abc")), mimeType: "image/png")
+        BillieCustomEmoji.shared.update(packs: [ImagePack(id: "p", displayName: "Pack", isEmoticonPack: true, isStickerPack: false,
+                                                          images: [.init(shortcode: "party-parrot", body: "Parrot", mediaSource: source)])])
+        let html = await BillieCustomEmoji.shared.htmlReplacingShortcodes(plain: "hi :party-parrot: & bye", html: nil)
+        #expect(html == "hi <img data-mx-emoticon=\"\" height=\"32\" src=\"mxc://matrix.billease.ph/abc\" alt=\":party-parrot:\" title=\":party-parrot:\"> &amp; bye")
+        #expect(await BillieCustomEmoji.shared.htmlReplacingShortcodes(plain: "no emoji at 12:30", html: nil) == nil)
+        #expect(BillieCustomEmoji.shared.suggestions(for: "lol").first?.shortcode == "billie-lol")
+    }
+    
+    @Test
+    func klipyResultsParse() {
+        let json: [String: Any] = ["data": ["data": [[
+            "id": 1, "title": "Cat", "slug": "cat-1",
+            "file": ["hd": ["gif": ["url": "https://static.klipy.com/ii/a/hd.gif", "width": 400, "height": 300, "size": 9_000_000]],
+                     "md": ["gif": ["url": "https://static.klipy.com/ii/a/md.gif", "width": 200, "height": 150, "size": 500_000]],
+                     "xs": ["gif": ["url": "https://static.klipy.com/ii/a/xs.gif", "width": 100, "height": 75, "size": 50000]]]
+        ], [
+            "id": 2, "title": "Bad", "file": ["md": ["gif": ["url": "https://evil.example/x.gif"]]]
+        ]]]]
+        let gifs = BillieGIFs.parseKlipy(json)
+        #expect(gifs.count == 1)
+        #expect(gifs.first?.mediaUrl == "https://static.klipy.com/ii/a/md.gif") // hd is over the 3 MB limit
+        #expect(gifs.first?.preview_url == "https://static.klipy.com/ii/a/xs.gif")
+        #expect(gifs.first?.shareUrl == "https://klipy.com/gifs/cat-1")
+    }
+    
+    @Test
+    func editDiffMarksChangedWords() {
+        let diff = BillieEditHistorySheet.diff(from: "see you at 5", to: "see you at 6 pm")
+        #expect(String(diff.characters) == "see you at 56 pm")
+        let inserted = diff.runs.filter { $0.foregroundColor == .compound.textSuccessPrimary }.map { String(diff[$0.range].characters) }
+        #expect(inserted == ["6 pm"])
     }
 }

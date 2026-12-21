@@ -62,23 +62,23 @@ struct ExpressionPickerScreenViewModelTests {
         ])
         let userSettings = UserSettings.mock()
         setupViewModel(imagePackProvider: imagePackProvider, userSettings: userSettings)
-        var deferredCategories = deferFulfillment(context.observe(\.viewState.categories)) { $0.first?.name == "Emoticons" }
+        var deferredCategories = deferFulfillment(context.observe(\.viewState.categories)) { $0.first { $0.id != "billie-reacts" }?.name == "Emoticons" }
         try await deferredCategories.fulfill()
         
         // Then only the emoticon pack should be offered, before the emoji categories.
-        #expect(context.viewState.categories.filter { !$0.customImages.isEmpty }.map(\.name) == ["Emoticons"])
-        #expect(context.viewState.categories.first?.customImages == [wave, blobcat])
+        #expect(context.viewState.categories.filter { $0.id != "billie-reacts" && !$0.customImages.isEmpty }.map(\.name) == ["Emoticons"])
+        #expect(context.viewState.categories.first { $0.id != "billie-reacts" }?.customImages == [wave, blobcat])
         
         // When searching.
-        deferredCategories = deferFulfillment(context.observe(\.viewState.categories)) { $0.first?.emojis.count == 1 }
+        deferredCategories = deferFulfillment(context.observe(\.viewState.categories)) { $0.first { $0.id != "billie-reacts" }?.emojis.count == 1 }
         context.send(viewAction: .search(searchString: "BLOB"))
         try await deferredCategories.fulfill()
         
         // Then only the matching images should be offered.
-        #expect(context.viewState.categories.first?.customImages == [blobcat])
+        #expect(context.viewState.categories.first { $0.id != "billie-reacts" }?.customImages == [blobcat])
         
         // When the user taps an image.
-        let image = try #require(context.viewState.categories.first?.emojis.first)
+        let image = try #require(context.viewState.categories.first { $0.id != "billie-reacts" }?.emojis.first)
         let deferred = deferFulfillment(viewModel.actions) { $0 == .dismiss }
         context.send(viewAction: .emojiTapped(emoji: image))
         

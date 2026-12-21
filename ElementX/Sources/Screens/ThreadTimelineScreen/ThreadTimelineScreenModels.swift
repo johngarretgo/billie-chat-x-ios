@@ -15,6 +15,8 @@ enum ThreadTimelineScreenViewModelAction {
 struct ThreadTimelineScreenViewState: BindableState {
     var roomTitle: String
     var roomAvatar: RoomAvatar
+    var roomID = ""
+    var threadRootEventID: String?
     var canSendMessage = true
     var dmRecipientDetails = RoomHeaderView.DMRecipientDetails()
     var roomHistorySharingState: RoomHistorySharingState?

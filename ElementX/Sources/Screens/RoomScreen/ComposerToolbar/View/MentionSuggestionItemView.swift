@@ -52,6 +52,8 @@ struct MentionSuggestionItemView: View {
             RoomAvatarImage(avatar: avatar, avatarSize: .room(on: .completionSuggestions), mediaProvider: mediaProvider)
         case .room(let room):
             RoomAvatarImage(avatar: room.avatar, avatarSize: .room(on: .completionSuggestions), mediaProvider: mediaProvider)
+        case .customEmoji(let entry):
+            BillieCustomEmojiImage(entry: entry, mediaProvider: mediaProvider)
         }
     }
 }

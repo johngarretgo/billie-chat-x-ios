@@ -156,9 +156,16 @@ struct TimelineItemMenu: View {
             dismiss()
             context.send(viewAction: .toggleReaction(key: emoji, itemID: item.id))
         } label: {
-            Text(emoji)
-                .font(.compound.headingLG)
-                .padding(8)
+            Group {
+                if let billieReact = BillieImages.react(forKey: emoji) {
+                    BillieLocalImage(image: billieReact)
+                        .frame(width: 28, height: 28)
+                } else {
+                    Text(emoji)
+                        .font(.compound.headingLG)
+                }
+            }
+            .padding(8)
                 .background(Circle()
                     .foregroundColor(reactionBackgroundColor(for: emoji)))
                 .frame(maxWidth: .infinity, alignment: .leading)

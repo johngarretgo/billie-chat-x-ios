@@ -13,6 +13,12 @@ struct ThreadTimelineScreen: View {
     @ObservedObject private var context: ThreadTimelineScreenViewModelType.Context
     @ObservedObject private var timelineContext: TimelineViewModelType.Context
     private let composerToolbar: ComposerToolbar
+    @State private var isRenaming = false
+    @State private var renameText = ""
+    
+    private var threadName: String? {
+        context.viewState.threadRootEventID.flatMap { BillieThreadNames.shared.name(roomID: context.viewState.roomID, threadRootID: $0) }
+    }
     
     init(context: ThreadTimelineScreenViewModelType.Context,
          timelineContext: TimelineViewModelType.Context,
@@ -27,7 +33,22 @@ struct ThreadTimelineScreen: View {
             .background(.compound.bgCanvasDefault)
             .toolbarRole(RoomHeaderView.toolbarRole)
             .fixesTitleViewOnCancelledPop()
-            .navigationTitle(L10n.commonThread)
+            .navigationTitle(threadName ?? L10n.commonThread)
+            .alert("Thread name", isPresented: $isRenaming) {
+                TextField("Name this thread", text: $renameText)
+                Button(L10n.actionCancel, role: .cancel) { }
+                Button(L10n.actionSave) {
+                    guard let rootID = context.viewState.threadRootEventID else { return }
+                    let roomID = context.viewState.roomID
+                    let name = renameText
+                    Task { _ = await BillieThreadNames.shared.rename(roomID: roomID, threadRootID: rootID, to: name) }
+                }
+            } message: {
+                Text("Everyone in the chat sees this name. Leave it empty to use the first message.")
+            }
+            .task {
+                await BillieThreadNames.shared.load(roomID: context.viewState.roomID)
+            }
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { toolbar }
             .toolbarBackground(.visible, for: .navigationBar) // Fix the toolbar's background.
@@ -81,13 +102,15 @@ struct ThreadTimelineScreen: View {
         // .principal + .primaryAction works better than .navigation leading + trailing
         // as the latter disables interaction in the action button for rooms with long names
         ToolbarItem(placement: .principal) {
-            RoomHeaderView(roomName: L10n.commonThread,
+            RoomHeaderView(roomName: threadName ?? L10n.commonThread,
                            roomSubtitle: context.viewState.roomTitle,
                            roomAvatar: context.viewState.roomAvatar,
                            dmRecipientDetails: context.viewState.dmRecipientDetails,
                            roomHistorySharingState: context.viewState.roomHistorySharingState,
                            mediaProvider: context.mediaProvider) {
-                // There is no action but the iOS 26 designs have it looking like a button.
+                // Billie Chat: tap the title to name the thread.
+                renameText = threadName ?? ""
+                isRenaming = context.viewState.threadRootEventID != nil
             }
         }
         

@@ -89,6 +89,22 @@ struct TimelineItemMenuActionProvider {
         
         if item.isRemoteMessage, let eventID = item.id.eventID {
             actions.append(BookmarkStore.shared.isBookmarked(eventID: eventID) ? .removeBookmark : .bookmark)
+            if timelineKind == .live || timelineKind == .detached || timelineKind.isThread {
+                actions.append(.markUnreadHere)
+            }
+        }
+        
+        if item.isRemoteMessage, item.properties.isEdited {
+            actions.append(.editHistory)
+        }
+        
+        if item.isRemoteMessage, let sticker = item as? StickerRoomTimelineItem, !sticker.source.isEncryptedFile {
+            actions.append(.stealSticker)
+        }
+        
+        if item.isRemoteMessage, let image = item as? ImageRoomTimelineItem, !image.content.source.isEncryptedFile,
+           image.content.contentType == .gif || image.content.imageInfo.mimeType == "image/gif" || image.content.imageInfo.isAnimated == true {
+            actions.append(.favouriteGIF)
         }
         
         if item.isCopyable {

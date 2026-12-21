@@ -20,10 +20,11 @@ class RoomThreadListScreenViewModel: RoomThreadListScreenViewModelType, RoomThre
         actionsSubject.eraseToAnyPublisher()
     }
     
-    init(threadListServiceProxy: RoomThreadListServiceProxyProtocol, mediaProvider: MediaProviderProtocol) {
+    init(threadListServiceProxy: RoomThreadListServiceProxyProtocol, mediaProvider: MediaProviderProtocol, roomID: String = "") {
         self.threadListServiceProxy = threadListServiceProxy
         
         super.init(initialViewState: .init(bindings: .init()), mediaProvider: mediaProvider)
+        state.roomID = roomID
         
         updateItems(self.threadListServiceProxy.itemsPublisher.value)
         

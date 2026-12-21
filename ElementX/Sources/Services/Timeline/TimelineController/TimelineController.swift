@@ -419,6 +419,17 @@ class TimelineController: TimelineControllerProtocol {
         }
     }
     
+    func sendGIF(fileURL: URL, thumbnailURL: URL, imageInfo: ImageInfo) async -> Result<Void, TimelineControllerError> {
+        switch await activeTimeline.sendImage(url: fileURL, thumbnailURL: thumbnailURL, imageInfo: imageInfo, caption: nil, requestHandle: { _ in })
+            .mapError(TimelineControllerError.timelineProxyError) {
+        case .success:
+            callbacks.send(.messageSentOrEdited)
+            return .success(())
+        case .failure(let error):
+            return .failure(error)
+        }
+    }
+    
     func createPoll(question: String, answers: [String], maxSelections: Int, pollKind: Poll.Kind) async -> Result<Void, TimelineControllerError> {
         switch await activeTimeline.createPoll(question: question, answers: answers, maxSelections: maxSelections, pollKind: pollKind).mapError(TimelineControllerError.timelineProxyError) {
         case .success:

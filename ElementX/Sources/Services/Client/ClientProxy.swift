@@ -273,7 +273,29 @@ class ClientProxy: ClientProxyProtocol {
                 return false
             }
         })
-                applyBilliePresence()
+        BillieAccount.shared.configure(userID: (try? client.userId()) ?? "",
+                                       homeserver: client.homeserver(),
+                                       read: { type in
+                                           try? await accountDataClient.accountData(eventType: type)
+                                       }, write: { type, content in
+                                           do {
+                                               try await accountDataClient.setAccountData(eventType: type, content: content)
+                                               return true
+                                           } catch {
+                                               MXLog.error("Failed saving account data \(type): \(error)")
+                                               return false
+                                           }
+                                       }, upload: { mimeType, data in
+                                           do {
+                                               return try await accountDataClient.uploadMedia(mimeType: mimeType, data: data, progressWatcher: nil)
+                                           } catch {
+                                               MXLog.error("Failed uploading Billie media: \(error)")
+                                               return nil
+                                           }
+                                       }, accessToken: {
+                                           try? accountDataClient.session().accessToken
+                                       })
+        applyBilliePresence()
         NotificationCenter.default.publisher(for: .billiePresenceChanged)
             .sink { [weak self] _ in self?.applyBilliePresence() }
             .store(in: &cancellables)

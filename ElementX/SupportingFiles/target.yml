@@ -277,6 +277,8 @@ targets:
         - Other/Extensions/XCUIElement.swift
     - path: ../../Components/Secrets/Secrets.swift
     - path: ../Resources
+    - path: ../BillieStickers
+      type: folder
     - path: ../SupportingFiles
     - path: ../../Tools/Scripts/Templates/SimpleScreenExample/ElementX
     - path: ../../Components/DevelopmentAssets/Media

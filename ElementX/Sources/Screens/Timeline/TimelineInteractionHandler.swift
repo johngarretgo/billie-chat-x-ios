@@ -245,6 +245,43 @@ class TimelineInteractionHandler {
                     actionsSubject.send(.displayErrorToast(added ? "Bookmarked" : "Couldn't save the bookmark"))
                 }
             }
+        case .editHistory:
+            guard let eventID = itemID.eventID else { return }
+            let roomProxy = roomProxy
+            BillieTimelineSheets.shared.editHistory = BillieEditHistoryRequest { await roomProxy.editHistory(for: eventID) }
+        case .markUnreadHere:
+            guard let eventID = itemID.eventID else { return }
+            let roomID = roomProxy.id
+            let threadRootID: String? = if case let .thread(rootEventID) = timelineController.timelineKind { rootEventID } else { nil }
+            Task {
+                let marked = await BillieMarkedUnread.mark(roomID: roomID, eventID: eventID, threadRootID: threadRootID)
+                actionsSubject.send(.displayErrorToast(marked ? "Marked unread" : "Couldn't mark the chat unread"))
+            }
+        case .stealSticker:
+            guard let sticker = timelineItem as? StickerRoomTimelineItem, let eventID = itemID.eventID else { return }
+            let url = sticker.source.url.absoluteString
+            Task {
+                if await BillieStickerPack.contains(url: url) {
+                    actionsSubject.send(.displayErrorToast("Already in your stickers"))
+                    return
+                }
+                let added = await BillieStickerPack.add(shortcode: "sticker-\(eventID)", url: url, body: sticker.body, info: sticker.imageInfo)
+                actionsSubject.send(.displayErrorToast(added ? "Added to your stickers" : "Couldn't add the sticker"))
+            }
+        case .favouriteGIF:
+            guard let image = timelineItem as? ImageRoomTimelineItem else { return }
+            let url = image.content.source.url.absoluteString
+            let gif = BillieGIF(title: image.content.filename, shareUrl: url, mediaUrl: url, preview_url: nil,
+                                width: image.content.imageInfo.width.map(Int.init), height: image.content.imageInfo.height.map(Int.init),
+                                size: image.content.imageInfo.fileSize.map(Int.init), mimetype: image.content.imageInfo.mimeType ?? "image/gif")
+            Task {
+                if (await BillieGIFs.favourites()).contains(where: { $0.mediaUrl == url }) {
+                    actionsSubject.send(.displayErrorToast("Already in your favourite GIFs"))
+                    return
+                }
+                await BillieGIFs.toggleFavourite(gif)
+                actionsSubject.send(.displayErrorToast("Added to favourite GIFs"))
+            }
         case .translate:
             guard let messageTimelineItem = timelineItem as? EventBasedMessageTimelineItemProtocol else { return }
             actionsSubject.send(.showTranslation(text: messageTimelineItem.body))
@@ -638,6 +675,15 @@ class TimelineInteractionHandler {
     
     func toggleReaction(_ key: String, on itemID: TimelineItemIdentifier) async {
         guard case let .event(_, eventOrTransactionID) = itemID else { fatalError() }
+        
+        var key = key
+        if let billieReact = BillieImages.react(forKey: key) {
+            guard let mxc = await BillieImages.resolve(billieReact) else {
+                actionsSubject.send(.displayErrorToast(L10n.errorUnknown))
+                return
+            }
+            key = mxc
+        }
         
         // Checked before toggling, the local echo would otherwise make an added reaction look like a removed one.
         let item = timelineController.timelineItems.firstUsingStableID(itemID) as? EventBasedTimelineItemProtocol

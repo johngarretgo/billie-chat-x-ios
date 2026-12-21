@@ -132,6 +132,9 @@ protocol TimelineControllerProtocol: MediaSenderProtocol, Sendable {
     
     func sendSticker(_ image: ImagePack.Image) async -> Result<Void, TimelineControllerError>
     
+    /// Sends a GIF (from the GIF picker) as an image in the active timeline.
+    func sendGIF(fileURL: URL, thumbnailURL: URL, imageInfo: ImageInfo) async -> Result<Void, TimelineControllerError>
+    
     func createPoll(question: String, answers: [String], maxSelections: Int, pollKind: Poll.Kind) async -> Result<Void, TimelineControllerError>
     
     func editPoll(original eventID: String,

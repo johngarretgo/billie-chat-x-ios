@@ -14,6 +14,7 @@ struct SuggestionTrigger: Equatable {
     enum SuggestionType: Equatable {
         case user
         case room
+        case emoji
     }
     
     let type: SuggestionType
@@ -26,6 +27,7 @@ struct SuggestionItem: Identifiable, Equatable {
         case user(User)
         case allUsers(RoomAvatar)
         case room(Room)
+        case customEmoji(BillieCustomEmoji.Entry)
     }
     
     struct User: Equatable {
@@ -54,6 +56,8 @@ struct SuggestionItem: Identifiable, Equatable {
             PillUtilities.atRoom
         case .room(let room):
             room.id
+        case .customEmoji(let entry):
+            "emoji-" + entry.shortcode
         }
     }
     
@@ -65,6 +69,8 @@ struct SuggestionItem: Identifiable, Equatable {
             user.displayName ?? user.id
         case .room(let room):
             room.name
+        case .customEmoji(let entry):
+            ":\(entry.shortcode):"
         }
     }
     
@@ -72,7 +78,7 @@ struct SuggestionItem: Identifiable, Equatable {
         switch suggestionType {
         case .user(let user):
             user.status.displayed?.emoji
-        case .allUsers, .room:
+        case .allUsers, .room, .customEmoji:
             nil
         }
     }
@@ -85,6 +91,8 @@ struct SuggestionItem: Identifiable, Equatable {
             user.displayName == nil ? nil : user.id
         case .room(let room):
             room.canonicalAlias
+        case .customEmoji(let entry):
+            entry.body
         }
     }
 }
@@ -105,6 +113,8 @@ extension WysiwygComposer.SuggestionPattern {
             return SuggestionTrigger(type: .user, text: text, range: .init(location: Int(start), length: Int(end)))
         case .hash:
             return SuggestionTrigger(type: .room, text: text, range: .init(location: Int(start), length: Int(end)))
+        case .colon:
+            return SuggestionTrigger(type: .emoji, text: text, range: .init(location: Int(start), length: Int(end) - Int(start)))
         default:
             return nil
         }

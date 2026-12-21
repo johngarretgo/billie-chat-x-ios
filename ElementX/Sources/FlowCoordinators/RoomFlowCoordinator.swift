@@ -623,7 +623,22 @@ class RoomFlowCoordinator: FlowCoordinatorProtocol {
         }
         
         // Flag the room as read on entering, the timeline will take care of the read receipts
-        Task { await roomProxy.flagAsUnread(false) }
+        // Billie Chat: a chat marked unread at a message reopens at that message.
+        let wasMarkedUnread = roomProxy.infoPublisher.value.isMarkedUnread
+        let opensPlainly = presentationAction == nil
+        let markedRoomID: String = roomProxy.id
+        let unreadRoomProxy: JoinedRoomProxyProtocol = roomProxy
+        Task { [weak self] in
+            let marked = wasMarkedUnread && opensPlainly ? await BillieMarkedUnread.markedMessage(roomID: markedRoomID) : nil
+            _ = await unreadRoomProxy.flagAsUnread(false)
+            guard let marked, let self else { return }
+            if let threadRootID = marked.threadRootID {
+                stateMachine.tryEvent(.presentThread(threadRootEventID: threadRootID, focusEventID: marked.eventID),
+                                      userInfo: EventUserInfo(animated: true, timelineController: nil))
+            } else {
+                roomScreenCoordinator?.focusOnEvent(.init(eventID: marked.eventID, shouldSetPin: false))
+            }
+        }
         
         flowParameters.analytics.trackViewRoom(isDM: roomProxy.infoPublisher.value.isDirect, isSpace: roomProxy.infoPublisher.value.isSpace)
         
@@ -751,7 +766,8 @@ class RoomFlowCoordinator: FlowCoordinatorProtocol {
     
     private func presentThreadList(animated: Bool) async {
         let coordinator = RoomThreadListScreenCoordinator(parameters: .init(threadListServiceProxy: roomProxy.threadListService(),
-                                                                            mediaProvider: userSession.mediaProvider))
+                                                                            mediaProvider: userSession.mediaProvider,
+                                                                            roomID: roomProxy.id))
         
         coordinator.actionsPublisher.sink { [weak self] action in
             guard let self else { return }

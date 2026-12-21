@@ -18,7 +18,8 @@ struct RoomThreadListScreen: View {
                     Button {
                         context.send(viewAction: .tappedThread(threadRootEventID: item.id))
                     } label: {
-                        RoomThreadListCell(item: item, mediaProvider: context.mediaProvider)
+                        RoomThreadListCell(item: item, mediaProvider: context.mediaProvider,
+                                           threadName: BillieThreadNames.shared.name(roomID: context.viewState.roomID, threadRootID: item.id))
                             .padding(.horizontal, 16)
                             .padding(.vertical, 8)
                     }
@@ -30,6 +31,7 @@ struct RoomThreadListScreen: View {
         }
         .background(Color.compound.bgCanvasDefault.ignoresSafeArea())
         .navigationTitle(L10n.commonThreads)
+        .task { await BillieThreadNames.shared.load(roomID: context.viewState.roomID, force: true) }
         .navigationBarTitleDisplayMode(.inline)
     }
     
@@ -56,6 +58,7 @@ struct RoomThreadListScreen: View {
 private struct RoomThreadListCell: View {
     let item: RoomThreadListItem
     let mediaProvider: MediaProviderProtocol?
+    var threadName: String?
     
     var body: some View {
         HStack(alignment: .center, spacing: 16) {
@@ -73,6 +76,12 @@ private struct RoomThreadListCell: View {
                     timestamp
                 }
                 
+                if let threadName {
+                    Text(threadName)
+                        .font(.compound.bodyMDSemibold)
+                        .foregroundColor(.compound.textPrimary)
+                        .lineLimit(1)
+                }
                 rootMessageDetails
                 latestMessageDetails
             }

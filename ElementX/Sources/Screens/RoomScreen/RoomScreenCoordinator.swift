@@ -101,7 +101,8 @@ final class RoomScreenCoordinator: CoordinatorProtocol {
                                                          userSettings: parameters.userSession.userSettings,
                                                          analyticsService: parameters.analytics,
                                                          composerDraftService: parameters.composerDraftService,
-                                                         imagePackProvider: parameters.userSession.clientProxy.imagePackProvider(roomID: parameters.roomProxy.id))
+                                                         imagePackProvider: parameters.userSession.clientProxy.imagePackProvider(roomID: parameters.roomProxy.id),
+                                                         emojiProvider: parameters.emojiProvider)
         self.composerViewModel = composerViewModel
     }
     
