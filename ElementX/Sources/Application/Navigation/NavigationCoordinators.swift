@@ -354,6 +354,43 @@ struct BillieSidebarToggleButton: View {
     }
 }
 
+/// Billie Chat X: turns off the split view's own sidebar button (`displayModeButtonVisibility`), which
+/// `.toolbar(removing: .sidebarToggle)` doesn't always remove; `BillieSidebarToggleButton` replaces it.
+private struct BillieHideSystemSidebarButton: UIViewControllerRepresentable {
+    func makeUIViewController(context: Context) -> Controller { Controller() }
+    func updateUIViewController(_ controller: Controller, context: Context) { controller.hideButton() }
+    
+    final class Controller: UIViewController {
+        override func didMove(toParent parent: UIViewController?) {
+            super.didMove(toParent: parent)
+            hideButton()
+        }
+        
+        override func viewWillAppear(_ animated: Bool) {
+            super.viewWillAppear(animated)
+            hideButton()
+        }
+        
+        override func viewDidLayoutSubviews() {
+            super.viewDidLayoutSubviews()
+            hideButton()
+        }
+        
+        func hideButton() {
+            var current = parent
+            while let controller = current {
+                if let splitViewController = controller as? UISplitViewController {
+                    if splitViewController.displayModeButtonVisibility != .never {
+                        splitViewController.displayModeButtonVisibility = .never
+                    }
+                    return
+                }
+                current = controller.parent
+            }
+        }
+    }
+}
+
 private struct NavigationSplitCoordinatorView: View {
     @Environment(\.tabViewHorizontalSizeClass) private var horizontalSizeClass
     @Environment(\.scenePhase) private var scenePhase
@@ -443,6 +480,7 @@ private struct NavigationSplitCoordinatorView: View {
             let isHidden = visibility == .detailOnly
             if BillieSidebar.shared.isHidden != isHidden { BillieSidebar.shared.isHidden = isHidden }
         }
+        .background { BillieHideSystemSidebarButton() }
         .navigationSplitViewStyle(.balanced)
         .navigationDestination(for: NavigationModule.self) { module in
             module.coordinator?.toPresentable()
