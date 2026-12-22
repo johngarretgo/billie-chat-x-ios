@@ -34,6 +34,7 @@ struct HomeScreen: View {
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(Compound.supportsGlass ? .inline : .automatic)
             .toolbar { toolbar }
+            .toolbar(removing: .sidebarToggle) // Billie Chat X: the detail column carries the sidebar toggle.
             .toolbarRole(Compound.supportsGlass ? .editor : .automatic)
             .background(Color.compound.bgCanvasDefault.ignoresSafeArea())
             .track(screen: .Home)

@@ -316,7 +316,7 @@ struct RoomScreen: View {
     
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
-        if showsSidebarToggle {
+        if showsSidebarToggle, !BillieSidebar.shared.isHidden {
             ToolbarItem(placement: .topBarLeading) {
                 BillieSidebarToggleButton()
             }

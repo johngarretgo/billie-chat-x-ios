@@ -19,6 +19,7 @@ struct SpacesScreen: View {
             .navigationTitle(L10n.screenSpaceListTitle)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { toolbar }
+            .toolbar(removing: .sidebarToggle) // Billie Chat X: the detail column carries the sidebar toggle.
             .toolbarRole(Compound.supportsGlass ? .editor : .automatic)
             .background(Color.compound.bgCanvasDefault.ignoresSafeArea())
             .toolbarBloom(hasSearchBar: false)

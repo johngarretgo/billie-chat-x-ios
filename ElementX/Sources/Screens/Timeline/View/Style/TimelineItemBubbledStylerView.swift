@@ -15,6 +15,8 @@ struct TimelineItemBubbledStylerView<Content: View>: View {
     @Environment(\.focussedEventID) private var focussedEventID
     /// Billie Chat X: compact style (like Billie Chat's Modern), every message on the left without bubbles.
     @AppStorage(BillieAppearance.compactKey) private var isCompact = false
+    /// The avatar's width, which grows with the text size like the avatar does, so follow-on messages line up.
+    @ScaledMetric private var compactAvatarWidth = Avatars.Size.user(on: .timeline).value
     
     let timelineItem: EventBasedTimelineItemProtocol
     let adjustedDeliveryStatus: TimelineItemDeliveryStatus?
@@ -153,7 +155,7 @@ struct TimelineItemBubbledStylerView<Content: View>: View {
                     }
             } else {
                 Color.clear
-                    .frame(width: Avatars.Size.user(on: .timeline).value, height: 1)
+                    .frame(width: compactAvatarWidth, height: 1)
             }
             
             VStack(alignment: .leading, spacing: 2) {

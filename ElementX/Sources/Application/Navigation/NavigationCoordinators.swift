@@ -335,24 +335,23 @@ extension EnvironmentValues {
     @Entry var billieShowsSidebarToggle = false
 }
 
-/// Billie Chat X: shows or hides the chat list beside a chat (landscape split).
-enum BillieSidebar {
-    static let didToggle = Notification.Name("billieSidebarDidToggle")
-    static var isHidden = false
-
-    static func toggle() {
-        isHidden.toggle()
-        NotificationCenter.default.post(name: didToggle, object: nil)
-    }
+/// Billie Chat X: whether the chat list beside a chat is hidden (landscape split), shared by both tabs.
+@Observable
+final class BillieSidebar {
+    static let shared = BillieSidebar()
+    var isHidden = false
 }
 
-/// The sidebar toggle, at the leading edge of the detail column's header.
+/// The button that hides the chat list, at the leading edge of the detail column's header.
+/// While the list is hidden the system shows its own button in that spot, so this one steps aside.
 struct BillieSidebarToggleButton: View {
     var body: some View {
-        Button { BillieSidebar.toggle() } label: {
-            CompoundIcon(\.sidebar)
+        if !BillieSidebar.shared.isHidden {
+            Button { BillieSidebar.shared.isHidden = true } label: {
+                CompoundIcon(\.sidebar)
+            }
+            .accessibilityLabel("Hide chat list")
         }
-        .accessibilityLabel(BillieSidebar.isHidden ? "Show chat list" : "Hide chat list")
     }
 }
 
@@ -433,12 +432,16 @@ private struct NavigationSplitCoordinatorView: View {
             }
             .environment(\.billieShowsSidebarToggle, true)
         }
-        .toolbar(removing: .sidebarToggle)
-        .onAppear { navigationSplitCoordinator.columnVisibility = BillieSidebar.isHidden ? .detailOnly : .all }
-        .onReceive(NotificationCenter.default.publisher(for: BillieSidebar.didToggle)) { _ in
-            withAnimation(.elementDefault) {
-                navigationSplitCoordinator.columnVisibility = BillieSidebar.isHidden ? .detailOnly : .all
-            }
+        .onAppear { navigationSplitCoordinator.columnVisibility = BillieSidebar.shared.isHidden ? .detailOnly : .all }
+        .onChange(of: BillieSidebar.shared.isHidden) { _, isHidden in
+            let visibility: NavigationSplitViewVisibility = isHidden ? .detailOnly : .all
+            guard navigationSplitCoordinator.columnVisibility != visibility else { return }
+            withAnimation(.elementDefault) { navigationSplitCoordinator.columnVisibility = visibility }
+        }
+        // The system's own button (shown while the list is hidden) changes the visibility directly.
+        .onChange(of: navigationSplitCoordinator.columnVisibility) { _, visibility in
+            let isHidden = visibility == .detailOnly
+            if BillieSidebar.shared.isHidden != isHidden { BillieSidebar.shared.isHidden = isHidden }
         }
         .navigationSplitViewStyle(.balanced)
         .navigationDestination(for: NavigationModule.self) { module in
