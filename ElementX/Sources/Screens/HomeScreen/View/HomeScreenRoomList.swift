@@ -30,7 +30,34 @@ struct HomeScreenRoomList: View {
     @AppStorage("billie.favouritesSectionHidden") private var isFavouritesSectionHidden = false
     private let activeThreads = BillieActiveThreads.shared
     
+    @ViewBuilder
     private var content: some View {
+        if context.viewState.bindings.filtersState.activeFilters.contains(.muted) {
+            mutedFilterContent
+        } else {
+            sectionedContent
+        }
+    }
+    
+    /// Billie Chat X: the Muted filter: a flat list of muted chats. Alone, every muted chat (the paginated
+    /// list may not have loaded them all); with other filters, a space or a search, the matching ones.
+    private var mutedFilterContent: some View {
+        let filtersState = context.viewState.bindings.filtersState
+        let isNarrowed = filtersState.activeFilters.count > 1 || context.viewState.selectedSpaceFilter != nil || !context.viewState.bindings.searchQuery.isEmpty
+        let muted = isNarrowed ? context.viewState.visibleRooms.filter(\.badges.isMuteShown) : context.viewState.mutedRooms
+        return Group {
+            if muted.isEmpty {
+                RoomListFiltersEmptyStateView(state: filtersState)
+                    .padding(.top, 40)
+            } else {
+                ForEach(muted) { room in
+                    cell(for: room)
+                }
+            }
+        }
+    }
+    
+    private var sectionedContent: some View {
         let rooms = context.viewState.visibleRooms
         let showsFavouritesSection = !isFavouritesSectionHidden && context.viewState.selectedSpaceFilter == nil
         let favourites = showsFavouritesSection ? rooms.filter { $0.isFavourite && !$0.badges.isMuteShown && $0.inviter == nil } : []

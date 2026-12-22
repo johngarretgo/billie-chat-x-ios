@@ -28,6 +28,8 @@ struct RoomListFiltersEmptyStateView: View {
                 return L10n.screenRoomlistFilterInvitesEmptyStateTitle
             case .lowPriority:
                 return L10n.screenRoomlistFilterLowPriorityEmptyStateTitle
+            case .muted:
+                return "You have no muted chats"
             }
         }
         return L10n.screenRoomlistFilterMixedEmptyStateTitle

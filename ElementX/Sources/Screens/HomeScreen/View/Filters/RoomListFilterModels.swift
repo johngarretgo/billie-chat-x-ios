@@ -23,9 +23,11 @@ enum RoomListFilter: Int, CaseIterable, Identifiable {
     case rooms
     case invites
     case lowPriority
+    /// Billie Chat X: muted chats. Applied by the app (the SDK has no mute filter), see `HomeScreenRoomList`.
+    case muted
     
     static var availableFilters: [RoomListFilter] {
-        RoomListFilter.allCases
+        [.unreads, .mentions, .favourites, .people, .rooms, .muted, .invites, .lowPriority]
     }
     
     var localizedName: String {
@@ -44,6 +46,8 @@ enum RoomListFilter: Int, CaseIterable, Identifiable {
             return L10n.screenRoomlistFilterInvites
         case .lowPriority:
             return L10n.screenRoomlistFilterLowPriority
+        case .muted:
+            return "Muted"
         }
     }
     
@@ -60,9 +64,11 @@ enum RoomListFilter: Int, CaseIterable, Identifiable {
         case .favourites:
             return [.invites, .lowPriority]
         case .invites:
-            return [.rooms, .people, .unreads, .mentions, .favourites, .lowPriority]
+            return [.rooms, .people, .unreads, .mentions, .favourites, .lowPriority, .muted]
         case .lowPriority:
             return [.favourites, .invites]
+        case .muted:
+            return [.invites]
         }
     }
     
@@ -83,6 +89,8 @@ enum RoomListFilter: Int, CaseIterable, Identifiable {
         case .lowPriority:
             // Note: When not activated, the setFilter method automatically applies the .nonLowPriority filter.
             return .all(filters: [.lowPriority, .joined])
+        case .muted:
+            return .joined
         }
     }
 }
