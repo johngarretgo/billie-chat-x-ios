@@ -178,6 +178,25 @@ final nonisolated class EventTimelineItemProxy: Sendable {
         item.lazyProvider.getShields(strict: false)
     }
     
+    /// Billie Chat X: whether this thread message's reply is only the fallback for apps without threads
+    /// (`m.relates_to.is_falling_back`). Read from the event's JSON, as the SDK doesn't expose the flag.
+    var isThreadReplyFallback: Bool {
+        guard let json = item.lazyProvider.debugInfo().originalJson else { return false }
+        return Self.isThreadReplyFallback(json: json)
+    }
+    
+    static func isThreadReplyFallback(json: String) -> Bool {
+        guard let data = json.data(using: .utf8),
+              let event = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let content = event["content"] as? [String: Any],
+              let relation = content["m.relates_to"] as? [String: Any],
+              relation["rel_type"] as? String == "m.thread" else {
+            return false
+        }
+        // Spec: a thread event's m.in_reply_to without is_falling_back is a real reply.
+        return relation["is_falling_back"] as? Bool ?? false
+    }
+    
     var sendHandle: SendHandle? {
         item.lazyProvider.getSendHandle()
     }

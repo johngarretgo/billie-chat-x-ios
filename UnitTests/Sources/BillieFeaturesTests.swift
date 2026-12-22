@@ -211,4 +211,16 @@ struct BillieFeaturesTests {
         #expect(small != large)
         #expect(UIFont.compoundScaled(forTextStyle: .body).pointSize > UIFont.preferredFont(forTextStyle: .body).pointSize)
     }
+    
+    @Test
+    func threadReplyFallbackIsHidden() {
+        let fallback = #"{"type":"m.room.message","content":{"body":"hi","m.relates_to":{"rel_type":"m.thread","event_id":"$root","is_falling_back":true,"m.in_reply_to":{"event_id":"$prev"}}}}"#
+        let realReply = #"{"type":"m.room.message","content":{"body":"hi","m.relates_to":{"rel_type":"m.thread","event_id":"$root","is_falling_back":false,"m.in_reply_to":{"event_id":"$prev"}}}}"#
+        let encryptedFallback = #"{"type":"m.room.encrypted","content":{"algorithm":"m.megolm.v1.aes-sha2","m.relates_to":{"rel_type":"m.thread","event_id":"$root","is_falling_back":true,"m.in_reply_to":{"event_id":"$prev"}}}}"#
+        let plainReply = #"{"type":"m.room.message","content":{"body":"hi","m.relates_to":{"m.in_reply_to":{"event_id":"$prev"}}}}"#
+        #expect(EventTimelineItemProxy.isThreadReplyFallback(json: fallback))
+        #expect(EventTimelineItemProxy.isThreadReplyFallback(json: encryptedFallback))
+        #expect(!EventTimelineItemProxy.isThreadReplyFallback(json: realReply))
+        #expect(!EventTimelineItemProxy.isThreadReplyFallback(json: plainReply))
+    }
 }

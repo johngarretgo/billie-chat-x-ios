@@ -206,7 +206,7 @@ nonisolated struct RoomTimelineItemFactory: RoomTimelineItemFactoryProtocol {
                              shouldBoost: eventItemProxy.shouldBoost || isJumboEmoticonMessage(textMessageContent),
                              sender: eventItemProxy.sender,
                              content: buildTextTimelineItemContent(textMessageContent),
-                             properties: .init(replyDetails: buildTimelineItemReplyDetails(messageLikeContent.inReplyTo),
+                             properties: .init(replyDetails: billieReplyDetails(messageLikeContent, eventItemProxy),
                                                isThreaded: messageLikeContent.threadRoot != nil,
                                                threadRootEventID: messageLikeContent.threadRoot,
                                                threadSummary: buildTimelineItemThreadSummary(messageLikeContent.threadSummary),
@@ -231,7 +231,7 @@ nonisolated struct RoomTimelineItemFactory: RoomTimelineItemFactoryProtocol {
                               shouldBoost: eventItemProxy.shouldBoost,
                               sender: eventItemProxy.sender,
                               content: buildImageTimelineItemContent(imageMessageContent),
-                              properties: .init(replyDetails: buildTimelineItemReplyDetails(messageLikeContent.inReplyTo),
+                              properties: .init(replyDetails: billieReplyDetails(messageLikeContent, eventItemProxy),
                                                 isThreaded: messageLikeContent.threadRoot != nil,
                                                 threadRootEventID: messageLikeContent.threadRoot,
                                                 threadSummary: buildTimelineItemThreadSummary(messageLikeContent.threadSummary),
@@ -256,7 +256,7 @@ nonisolated struct RoomTimelineItemFactory: RoomTimelineItemFactoryProtocol {
                               shouldBoost: eventItemProxy.shouldBoost,
                               sender: eventItemProxy.sender,
                               content: buildVideoTimelineItemContent(videoMessageContent),
-                              properties: .init(replyDetails: buildTimelineItemReplyDetails(messageLikeContent.inReplyTo),
+                              properties: .init(replyDetails: billieReplyDetails(messageLikeContent, eventItemProxy),
                                                 isThreaded: messageLikeContent.threadRoot != nil,
                                                 threadRootEventID: messageLikeContent.threadRoot,
                                                 threadSummary: buildTimelineItemThreadSummary(messageLikeContent.threadSummary),
@@ -281,7 +281,7 @@ nonisolated struct RoomTimelineItemFactory: RoomTimelineItemFactoryProtocol {
                               shouldBoost: eventItemProxy.shouldBoost,
                               sender: eventItemProxy.sender,
                               content: buildAudioTimelineItemContent(audioMessageContent),
-                              properties: .init(replyDetails: buildTimelineItemReplyDetails(messageLikeContent.inReplyTo),
+                              properties: .init(replyDetails: billieReplyDetails(messageLikeContent, eventItemProxy),
                                                 isThreaded: messageLikeContent.threadRoot != nil,
                                                 threadRootEventID: messageLikeContent.threadRoot,
                                                 threadSummary: buildTimelineItemThreadSummary(messageLikeContent.threadSummary),
@@ -305,7 +305,7 @@ nonisolated struct RoomTimelineItemFactory: RoomTimelineItemFactoryProtocol {
                                      canBeRepliedTo: eventItemProxy.canBeRepliedTo,
                                      sender: eventItemProxy.sender,
                                      content: buildAudioTimelineItemContent(audioMessageContent),
-                                     properties: .init(replyDetails: buildTimelineItemReplyDetails(messageLikeContent.inReplyTo),
+                                     properties: .init(replyDetails: billieReplyDetails(messageLikeContent, eventItemProxy),
                                                        isThreaded: messageLikeContent.threadRoot != nil,
                                                        threadRootEventID: messageLikeContent.threadRoot,
                                                        threadSummary: buildTimelineItemThreadSummary(messageLikeContent.threadSummary),
@@ -330,7 +330,7 @@ nonisolated struct RoomTimelineItemFactory: RoomTimelineItemFactoryProtocol {
                              shouldBoost: eventItemProxy.shouldBoost,
                              sender: eventItemProxy.sender,
                              content: buildFileTimelineItemContent(fileMessageContent),
-                             properties: .init(replyDetails: buildTimelineItemReplyDetails(messageLikeContent.inReplyTo),
+                             properties: .init(replyDetails: billieReplyDetails(messageLikeContent, eventItemProxy),
                                                isThreaded: messageLikeContent.threadRoot != nil,
                                                threadRootEventID: messageLikeContent.threadRoot,
                                                threadSummary: buildTimelineItemThreadSummary(messageLikeContent.threadSummary),
@@ -354,7 +354,7 @@ nonisolated struct RoomTimelineItemFactory: RoomTimelineItemFactoryProtocol {
                                canBeRepliedTo: eventItemProxy.canBeRepliedTo,
                                sender: eventItemProxy.sender,
                                content: buildNoticeTimelineItemContent(noticeMessageContent),
-                               properties: .init(replyDetails: buildTimelineItemReplyDetails(messageLikeContent.inReplyTo),
+                               properties: .init(replyDetails: billieReplyDetails(messageLikeContent, eventItemProxy),
                                                  isThreaded: messageLikeContent.threadRoot != nil,
                                                  threadRootEventID: messageLikeContent.threadRoot,
                                                  threadSummary: buildTimelineItemThreadSummary(messageLikeContent.threadSummary),
@@ -378,7 +378,7 @@ nonisolated struct RoomTimelineItemFactory: RoomTimelineItemFactoryProtocol {
                               canBeRepliedTo: eventItemProxy.canBeRepliedTo,
                               sender: eventItemProxy.sender,
                               content: buildEmoteTimelineItemContent(senderDisplayName: eventItemProxy.sender.displayName, senderID: eventItemProxy.sender.id, messageContent: emoteMessageContent),
-                              properties: .init(replyDetails: buildTimelineItemReplyDetails(messageLikeContent.inReplyTo),
+                              properties: .init(replyDetails: billieReplyDetails(messageLikeContent, eventItemProxy),
                                                 isThreaded: messageLikeContent.threadRoot != nil,
                                                 threadRootEventID: messageLikeContent.threadRoot,
                                                 threadSummary: buildTimelineItemThreadSummary(messageLikeContent.threadSummary),
@@ -402,7 +402,7 @@ nonisolated struct RoomTimelineItemFactory: RoomTimelineItemFactoryProtocol {
                                  canBeRepliedTo: eventItemProxy.canBeRepliedTo,
                                  sender: eventItemProxy.sender,
                                  content: buildLocationTimelineItemContent(locationMessageContent),
-                                 properties: .init(replyDetails: buildTimelineItemReplyDetails(messageLikeContent.inReplyTo),
+                                 properties: .init(replyDetails: billieReplyDetails(messageLikeContent, eventItemProxy),
                                                    isThreaded: messageLikeContent.threadRoot != nil,
                                                    threadRootEventID: messageLikeContent.threadRoot,
                                                    threadSummary: buildTimelineItemThreadSummary(messageLikeContent.threadSummary),
@@ -427,7 +427,7 @@ nonisolated struct RoomTimelineItemFactory: RoomTimelineItemFactoryProtocol {
                                 shouldBoost: eventItemProxy.shouldBoost,
                                 sender: eventItemProxy.sender,
                                 content: buildGalleryTimelineItemContent(galleryMessageContent, timelineItemID: eventItemProxy.id),
-                                properties: .init(replyDetails: buildTimelineItemReplyDetails(messageLikeContent.inReplyTo),
+                                properties: .init(replyDetails: billieReplyDetails(messageLikeContent, eventItemProxy),
                                                   isThreaded: messageLikeContent.threadRoot != nil,
                                                   threadRootEventID: messageLikeContent.threadRoot,
                                                   threadSummary: buildTimelineItemThreadSummary(messageLikeContent.threadSummary),
@@ -485,7 +485,7 @@ nonisolated struct RoomTimelineItemFactory: RoomTimelineItemFactoryProtocol {
                                 sender: eventItemProxy.sender,
                                 source: MediaSourceProxy(source: mediaSource, mimeType: info.mimetype),
                                 imageInfo: ImageInfo(rustValue: info),
-                                properties: .init(replyDetails: buildTimelineItemReplyDetails(messageLikeContent.inReplyTo),
+                                properties: .init(replyDetails: billieReplyDetails(messageLikeContent, eventItemProxy),
                                                   isThreaded: messageLikeContent.threadRoot != nil,
                                                   threadRootEventID: messageLikeContent.threadRoot,
                                                   threadSummary: buildTimelineItemThreadSummary(messageLikeContent.threadSummary),
@@ -546,7 +546,7 @@ nonisolated struct RoomTimelineItemFactory: RoomTimelineItemFactoryProtocol {
                                     isEditable: eventItemProxy.isEditable,
                                     canBeRepliedTo: eventItemProxy.canBeRepliedTo,
                                     sender: eventItemProxy.sender,
-                                    properties: .init(replyDetails: buildTimelineItemReplyDetails(messageLikeContent.inReplyTo),
+                                    properties: .init(replyDetails: billieReplyDetails(messageLikeContent, eventItemProxy),
                                                       isThreaded: messageLikeContent.threadRoot != nil,
                                                       threadRootEventID: messageLikeContent.threadRoot,
                                                       threadSummary: buildTimelineItemThreadSummary(messageLikeContent.threadSummary),
@@ -569,7 +569,7 @@ nonisolated struct RoomTimelineItemFactory: RoomTimelineItemFactoryProtocol {
                                      canBeRepliedTo: eventItemProxy.canBeRepliedTo,
                                      sender: eventItemProxy.sender,
                                      content: .init(from: liveLocationContent, timestamp: eventItemProxy.timestamp),
-                                     properties: .init(replyDetails: buildTimelineItemReplyDetails(messageLikeContent.inReplyTo),
+                                     properties: .init(replyDetails: billieReplyDetails(messageLikeContent, eventItemProxy),
                                                        isThreaded: messageLikeContent.threadRoot != nil,
                                                        threadRootEventID: messageLikeContent.threadRoot,
                                                        threadSummary: buildTimelineItemThreadSummary(messageLikeContent.threadSummary),
@@ -590,7 +590,7 @@ nonisolated struct RoomTimelineItemFactory: RoomTimelineItemFactoryProtocol {
                                  isEditable: eventItemProxy.isEditable,
                                  canBeRepliedTo: eventItemProxy.canBeRepliedTo,
                                  sender: eventItemProxy.sender,
-                                 properties: .init(replyDetails: buildTimelineItemReplyDetails(messageLikeContent.inReplyTo),
+                                 properties: .init(replyDetails: billieReplyDetails(messageLikeContent, eventItemProxy),
                                                    isThreaded: messageLikeContent.threadRoot != nil,
                                                    threadRootEventID: messageLikeContent.threadRoot,
                                                    threadSummary: buildTimelineItemThreadSummary(messageLikeContent.threadSummary)))
@@ -644,7 +644,7 @@ nonisolated struct RoomTimelineItemFactory: RoomTimelineItemFactoryProtocol {
                                          isEditable: eventItemProxy.isEditable,
                                          canBeRepliedTo: eventItemProxy.canBeRepliedTo,
                                          sender: eventItemProxy.sender,
-                                         properties: .init(replyDetails: buildTimelineItemReplyDetails(messageLikeContent.inReplyTo),
+                                         properties: .init(replyDetails: billieReplyDetails(messageLikeContent, eventItemProxy),
                                                            isThreaded: messageLikeContent.threadRoot != nil,
                                                            threadRootEventID: messageLikeContent.threadRoot,
                                                            threadSummary: buildTimelineItemThreadSummary(messageLikeContent.threadSummary)))
@@ -967,6 +967,16 @@ nonisolated struct RoomTimelineItemFactory: RoomTimelineItemFactoryProtocol {
     }
     
     // MARK: - Reply details
+    
+    /// Billie Chat X: a thread message carries a hidden reply to the thread's previous message for apps without
+    /// threads (`is_falling_back: true`). The SDK reports it as a reply, so drop it unless it's a real one.
+    private func billieReplyDetails(_ messageLikeContent: MsgLikeContent, _ eventItemProxy: EventTimelineItemProxy) -> TimelineItemReplyDetails? {
+        guard messageLikeContent.inReplyTo != nil else { return nil }
+        if messageLikeContent.threadRoot != nil, eventItemProxy.isThreadReplyFallback {
+            return nil
+        }
+        return buildTimelineItemReplyDetails(messageLikeContent.inReplyTo)
+    }
     
     private func buildTimelineItemReplyDetails(_ details: MatrixRustSDK.InReplyToDetails?) -> TimelineItemReplyDetails? {
         guard let details else {
