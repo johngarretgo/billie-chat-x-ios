@@ -5,6 +5,7 @@
 //
 
 @testable import ElementX
+import Compound
 import SwiftUI
 import Testing
 
@@ -197,5 +198,17 @@ struct BillieFeaturesTests {
         let start = Date(timeIntervalSince1970: 0)
         #expect(BillieCallScreen.duration(from: start, to: start.addingTimeInterval(65)) == "1:05")
         #expect(BillieCallScreen.duration(from: start, to: start.addingTimeInterval(3725)) == "1:02:05")
+    }
+    
+    @Test
+    func textSizeChangesFontsLive() {
+        let original = CompoundTextScaleObserver.shared.percentage
+        defer { CompoundTextScaleObserver.shared.set(original) }
+        CompoundTextScaleObserver.shared.set(90)
+        let small = Font.compound.bodyLG
+        CompoundTextScaleObserver.shared.set(110)
+        let large = Font.compound.bodyLG
+        #expect(small != large)
+        #expect(UIFont.compoundScaled(forTextStyle: .body).pointSize > UIFont.preferredFont(forTextStyle: .body).pointSize)
     }
 }

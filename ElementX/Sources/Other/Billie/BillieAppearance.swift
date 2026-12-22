@@ -23,7 +23,6 @@ enum BillieAppearance {
 /// Settings rows: Message style and Text size.
 struct BillieAppearanceSection: View {
     @AppStorage(BillieAppearance.compactKey) private var isCompact = false
-    @AppStorage(BillieAppearance.textSizeKey) private var textSize = CompoundTextScale.defaultPercentage
 
     var body: some View {
         Section {
@@ -34,19 +33,16 @@ struct BillieAppearanceSection: View {
         } header: {
             Text("Appearance")
                 .compoundListSectionHeader()
-        } footer: {
-            if textSizeBinding.wrappedValue != Int((CompoundTextScale.factor * 100).rounded()) {
-                Text("The new size applies after you swipe Billie Chat X away and open it again.")
-                    .compoundListSectionFooter()
-            }
         }
     }
 
     private var textSizeBinding: Binding<Int> {
         Binding {
-            CompoundTextScale.percentages.contains(textSize) ? textSize : CompoundTextScale.defaultPercentage
+            CompoundTextScaleObserver.shared.percentage
         } set: { newValue in
-            textSize = newValue
+            CompoundTextScaleObserver.shared.set(newValue)
+            // Message text is laid out ahead of time and cached; drop the cache so it uses the new size.
+            AttributedStringBuilder.invalidateCaches()
         }
     }
 }

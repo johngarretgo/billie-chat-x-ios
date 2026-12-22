@@ -34,13 +34,15 @@ public struct CompoundFonts {
     public var headingXLBold: Font { .compoundScaled(.largeTitle).bold() }
 }
 
-/// Billie Chat X: the app-wide text size, a percentage of the iPhone's own size, read once at launch.
+/// Billie Chat X: the app-wide text size, a percentage of the iPhone's own size.
 public nonisolated enum CompoundTextScale {
     public static let userDefaultsKey = "billie.textSizePercent"
     public static let percentages = [90, 95, 100, 105, 110]
     public static let defaultPercentage = 95
     
-    public static let factor: CGFloat = CGFloat(storedPercentage) / 100
+    public static var factor: CGFloat {
+        CGFloat(storedPercentage) / 100
+    }
     
     public static var storedPercentage: Int {
         let stored = UserDefaults.standard.integer(forKey: userDefaultsKey)
@@ -48,11 +50,26 @@ public nonisolated enum CompoundTextScale {
     }
 }
 
+/// Billie Chat X: lets views redraw when the text size changes. Every Compound font reads it, so each view
+/// using one tracks it through Observation.
+@Observable
+public final class CompoundTextScaleObserver {
+    public static let shared = CompoundTextScaleObserver()
+    public var percentage = CompoundTextScale.storedPercentage
+    
+    /// Saves a new text size and redraws everything that uses a Compound font.
+    public func set(_ percentage: Int) {
+        UserDefaults.standard.set(percentage, forKey: CompoundTextScale.userDefaultsKey)
+        self.percentage = percentage
+    }
+}
+
 public extension Font {
     /// The system text style scaled by the Billie Chat X text size.
-    nonisolated static func compoundScaled(_ style: UIFont.TextStyle) -> Font {
-        guard CompoundTextScale.factor != 1 else { return Font(UIFont.preferredFont(forTextStyle: style)) }
-        return Font(UIFont.compoundScaled(forTextStyle: style))
+    static func compoundScaled(_ style: UIFont.TextStyle) -> Font {
+        let factor = CGFloat(CompoundTextScaleObserver.shared.percentage) / 100
+        let font = UIFont.preferredFont(forTextStyle: style)
+        return factor == 1 ? Font(font) : Font(font.withSize((font.pointSize * factor).rounded()))
     }
 }
 
