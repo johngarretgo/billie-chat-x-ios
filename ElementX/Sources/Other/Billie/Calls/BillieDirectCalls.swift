@@ -1,5 +1,5 @@
 //
-// Copyright 2026 BillEase.
+// Copyright 2026 John Go.
 //
 // SPDX-License-Identifier: AGPL-3.0-only.
 //
@@ -184,6 +184,7 @@ final class BillieDirectCalls {
 
     private func handle(_ incoming: BillieCallEventListener.Incoming) {
         guard let event = BillieCallSignaling.parse(type: incoming.type, content: incoming.content) else { return }
+        BillieCallHistory.shared.record(callID: event.callID, type: incoming.type, sender: incoming.sender, timestamp: Double(incoming.timestamp))
 
         if incoming.sender == ownUserID {
             handleOwnEvent(event)

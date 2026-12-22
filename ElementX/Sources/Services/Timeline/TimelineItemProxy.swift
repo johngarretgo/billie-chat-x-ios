@@ -197,6 +197,20 @@ final nonisolated class EventTimelineItemProxy: Sendable {
         return relation["is_falling_back"] as? Bool ?? false
     }
     
+    /// Billie Chat X: this `m.call.invite`'s call ID, ring time and whether it offers video
+    /// (its SDP has a video section). The SDK doesn't expose the invite's content.
+    var callInviteDetails: (callID: String, lifetime: TimeInterval, isVideo: Bool) {
+        guard let json = item.lazyProvider.debugInfo().originalJson,
+              let data = json.data(using: .utf8),
+              let event = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let content = event["content"] as? [String: Any] else {
+            return ("", 60, false)
+        }
+        let sdp = (content["offer"] as? [String: Any])?["sdp"] as? String ?? ""
+        let lifetime = (content["lifetime"] as? Double).map { $0 / 1000 } ?? 60
+        return (content["call_id"] as? String ?? "", lifetime, sdp.contains("m=video"))
+    }
+    
     var sendHandle: SendHandle? {
         item.lazyProvider.getSendHandle()
     }

@@ -882,11 +882,16 @@ nonisolated struct RoomTimelineItemFactory: RoomTimelineItemFactoryProtocol {
     }
     
     private func buildCallInviteTimelineItem(for eventItemProxy: EventTimelineItemProxy) -> RoomTimelineItemProtocol {
-        CallInviteRoomTimelineItem(id: eventItemProxy.id,
+        let details = eventItemProxy.callInviteDetails
+        return CallInviteRoomTimelineItem(id: eventItemProxy.id,
                                    timestamp: eventItemProxy.timestamp,
                                    isEditable: eventItemProxy.isEditable,
                                    canBeRepliedTo: eventItemProxy.canBeRepliedTo,
-                                   sender: eventItemProxy.sender)
+                                   sender: eventItemProxy.sender,
+                                   callID: details.callID,
+                                   lifetime: details.lifetime,
+                                   isVideo: details.isVideo,
+                                   isOutgoing: eventItemProxy.isOwn)
     }
     
     private func buildCallNotificationTimelineItem(for eventItemProxy: EventTimelineItemProxy,

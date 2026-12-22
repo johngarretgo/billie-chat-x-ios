@@ -1,5 +1,5 @@
 //
-// Copyright 2026 BillEase.
+// Copyright 2026 John Go.
 //
 // SPDX-License-Identifier: AGPL-3.0-only.
 //
@@ -34,6 +34,7 @@ final class BillieWebRTCSession: NSObject {
     private var audioTrack: LKRTCAudioTrack?
     private var capturer: LKRTCCameraVideoCapturer?
     private var isUsingFrontCamera = true
+    private var isRestartingCapture = false
     private var hasRemoteDescription = false
     private var pendingRemoteCandidates: [BillieCallSignaling.Candidate] = []
     private let onEvent: (Event) -> Void
@@ -126,6 +127,7 @@ final class BillieWebRTCSession: NSObject {
     }
 
     func switchCamera() {
+        guard !isRestartingCapture else { return }
         isUsingFrontCamera.toggle()
         startCapture()
     }
@@ -180,7 +182,14 @@ final class BillieWebRTCSession: NSObject {
         let format = formats.last { CMVideoFormatDescriptionGetDimensions($0.formatDescription).width <= 1280 } ?? formats.first
         guard let format else { return }
         let fps = Int(min(30, format.videoSupportedFrameRateRanges.map(\.maxFrameRate).max() ?? 30))
-        capturer.startCapture(with: device, format: format, fps: fps)
+        // The capture session takes one camera at a time: starting the other before the first stops throws.
+        guard !isRestartingCapture else { return }
+        isRestartingCapture = true
+        capturer.stopCapture { [weak self] in
+            capturer.startCapture(with: device, format: format, fps: fps) { _ in
+                Task { @MainActor in self?.isRestartingCapture = false }
+            }
+        }
     }
 
     fileprivate func handle(_ event: Event) {

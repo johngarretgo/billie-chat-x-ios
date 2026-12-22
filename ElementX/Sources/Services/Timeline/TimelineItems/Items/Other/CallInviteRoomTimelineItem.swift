@@ -15,6 +15,10 @@ nonisolated struct CallInviteRoomTimelineItem: RoomTimelineItemProtocol, Equatab
     let canBeRepliedTo: Bool
     
     let sender: TimelineItemSender
+    var callID = ""
+    var lifetime: TimeInterval = 60
+    var isVideo = false
+    var isOutgoing = false
     
     var properties = RoomTimelineItemProperties()
 }
