@@ -97,8 +97,8 @@ struct HomeScreenRoomCell: View {
     private var footer: some View {
         HStack(alignment: .firstTextBaseline, spacing: 0) {
             ZStack(alignment: .topLeading) {
-                // Hidden text with 2 lines to maintain consistent height, scaling with dynamic text.
-                Text(" \n ")
+                // Billie: one hidden line keeps an empty preview's height; a one-line preview no longer reserves a second line.
+                Text(" ")
                     .lastMessageFormatting(hasFailed: false)
                     .hidden()
                     .environment(\.redactionReasons, []) // Always maintain consistent height

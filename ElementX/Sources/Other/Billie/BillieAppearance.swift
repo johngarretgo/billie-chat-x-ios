@@ -11,6 +11,8 @@ import SwiftUI
 enum BillieAppearance {
     static let compactKey = "billie.timelineCompact"
     static let textSizeKey = CompoundTextScale.userDefaultsKey
+    /// Compact until the person picks a style in Settings.
+    static let compactByDefault = true
 
     /// Clears build 16's text size override; the size is now an exact scale applied to every font (`CompoundTextScale`).
     static func applyTextSize(to scene: UIWindowScene) {
@@ -22,7 +24,7 @@ enum BillieAppearance {
 
 /// Settings rows: Message style and Text size.
 struct BillieAppearanceSection: View {
-    @AppStorage(BillieAppearance.compactKey) private var isCompact = false
+    @AppStorage(BillieAppearance.compactKey) private var isCompact = BillieAppearance.compactByDefault
 
     var body: some View {
         Section {

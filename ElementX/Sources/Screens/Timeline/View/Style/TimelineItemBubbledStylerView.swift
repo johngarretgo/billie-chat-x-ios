@@ -14,7 +14,7 @@ struct TimelineItemBubbledStylerView<Content: View>: View {
     @Environment(\.timelineGroupStyle) private var timelineGroupStyle
     @Environment(\.focussedEventID) private var focussedEventID
     /// Billie Chat X: compact style (like Billie Chat's Modern), every message on the left without bubbles.
-    @AppStorage(BillieAppearance.compactKey) private var isCompact = false
+    @AppStorage(BillieAppearance.compactKey) private var isCompact = BillieAppearance.compactByDefault
     /// The avatar's width, which grows with the text size like the avatar does, so follow-on messages line up.
     @ScaledMetric private var compactAvatarWidth = Avatars.Size.user(on: .timeline).value
     

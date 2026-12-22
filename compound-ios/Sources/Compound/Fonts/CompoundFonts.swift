@@ -34,19 +34,37 @@ public struct CompoundFonts {
     public var headingXLBold: Font { .compoundScaled(.largeTitle).bold() }
 }
 
-/// Billie Chat X: the app-wide text size, a percentage of the iPhone's own size.
+/// Billie Chat X: the app-wide text size. 100% is 95% of the iPhone's own size; the others step 5% from there.
 public nonisolated enum CompoundTextScale {
-    public static let userDefaultsKey = "billie.textSizePercent"
+    public static let userDefaultsKey = "billie.textSize.v2"
     public static let percentages = [90, 95, 100, 105, 110]
-    public static let defaultPercentage = 95
+    public static let defaultPercentage = 100
+    /// The share of the iPhone's own size that 100% stands for.
+    public static let base: CGFloat = 0.95
     
     public static var factor: CGFloat {
-        CGFloat(storedPercentage) / 100
+        factor(for: storedPercentage)
     }
     
     public static var storedPercentage: Int {
-        let stored = UserDefaults.standard.integer(forKey: userDefaultsKey)
+        let defaults = UserDefaults.standard
+        if defaults.object(forKey: userDefaultsKey) == nil, let migrated = migratedPercentage(defaults) {
+            defaults.set(migrated, forKey: userDefaultsKey)
+        }
+        let stored = defaults.integer(forKey: userDefaultsKey)
         return percentages.contains(stored) ? stored : defaultPercentage
+    }
+    
+    public static func factor(for percentage: Int) -> CGFloat {
+        CGFloat(percentage) / 100 * base
+    }
+    
+    // Builds 19–31 saved a share of the system size under the old key (95 meant today's 100%).
+    private static func migratedPercentage(_ defaults: UserDefaults) -> Int? {
+        let old = defaults.integer(forKey: "billie.textSizePercent")
+        guard old > 0 else { return nil }
+        let label = Int((CGFloat(old) / base / 5).rounded()) * 5
+        return min(max(label, percentages.first ?? label), percentages.last ?? label)
     }
 }
 
@@ -67,7 +85,7 @@ public final class CompoundTextScaleObserver {
 public extension Font {
     /// The system text style scaled by the Billie Chat X text size.
     static func compoundScaled(_ style: UIFont.TextStyle) -> Font {
-        let factor = CGFloat(CompoundTextScaleObserver.shared.percentage) / 100
+        let factor = CompoundTextScale.factor(for: CompoundTextScaleObserver.shared.percentage)
         let font = UIFont.preferredFont(forTextStyle: style)
         return factor == 1 ? Font(font) : Font(font.withSize((font.pointSize * factor).rounded()))
     }

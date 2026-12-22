@@ -210,6 +210,9 @@ struct BillieFeaturesTests {
         let large = Font.compound.bodyLG
         #expect(small != large)
         #expect(UIFont.compoundScaled(forTextStyle: .body).pointSize > UIFont.preferredFont(forTextStyle: .body).pointSize)
+        CompoundTextScaleObserver.shared.set(100)
+        #expect(CompoundTextScale.factor == 0.95)
+        #expect(CompoundTextScale.defaultPercentage == 100)
     }
     
     @Test
