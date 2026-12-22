@@ -12,6 +12,7 @@ import SwiftUI
 import WysiwygComposer
 
 struct RoomScreen: View {
+    @Environment(\.billieShowsSidebarToggle) private var showsSidebarToggle
     @ObservedObject private var context: RoomScreenViewModelType.Context
     @ObservedObject private var timelineContext: TimelineViewModelType.Context
     let composerToolbar: ComposerToolbar
@@ -315,6 +316,12 @@ struct RoomScreen: View {
     
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
+        if showsSidebarToggle {
+            ToolbarItem(placement: .topBarLeading) {
+                BillieSidebarToggleButton()
+            }
+        }
+        
         // .principal + .primaryAction works better than .navigation leading + trailing
         // as the latter disables interaction in the action button for rooms with long names
         ToolbarItem(placement: .principal) {

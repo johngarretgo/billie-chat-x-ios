@@ -29,7 +29,7 @@ enum BillieTabSwitcher {
     }
 }
 
-/// Search, inbox, the Chats/Spaces toggle and new, in one group: the header's right side.
+/// Search, inbox and new, in one group: the header's right side.
 struct BillieTabButtons: View {
     let current: BillieTab
     var newLabel = L10n.actionStartChat
@@ -41,12 +41,6 @@ struct BillieTabButtons: View {
                 if current != .search { BillieTabSwitcher.select(.search) }
             }
             button(\.notifications, label: "Inbox") { BillieTabSwitcher.showInbox() }
-            // One toggle between Chats and Spaces: it shows where it goes.
-            if current == .chats {
-                button(\.space, label: L10n.screenHomeTabSpaces) { BillieTabSwitcher.select(.spaces) }
-            } else {
-                button(\.chat, label: L10n.screenHomeTabChats) { BillieTabSwitcher.select(.chats) }
-            }
             if let onNew {
                 button(\.plus, label: newLabel, action: onNew)
             }
@@ -67,22 +61,58 @@ struct BillieTabButtons: View {
 }
 
 /// A screen's header row: avatar and title on the left, the tab buttons on the right.
+/// With a tab, the title is a menu that switches between Chats and Spaces.
 struct BillieScreenHeader<Avatar: View, Buttons: View>: View {
     let title: String
+    var tab: BillieTab?
     let avatar: Avatar
     let buttons: Buttons
 
     var body: some View {
         HStack(spacing: 10) {
             avatar
-            Text(title)
-                .font(.compound.headingSMSemibold)
-                .foregroundStyle(.compound.textPrimary)
-                .lineLimit(1)
-                .fixedSize()
+            titleView
             Spacer(minLength: 8)
             buttons
         }
         .frame(maxWidth: .infinity)
+    }
+
+    @ViewBuilder
+    private var titleView: some View {
+        if let tab, tab != .search {
+            Menu {
+                Picker(selection: Binding { tab } set: { if $0 != tab { BillieTabSwitcher.select($0) } }) {
+                    Label(L10n.screenHomeTabChats, icon: \.chat).tag(BillieTab.chats)
+                    Label(L10n.screenHomeTabSpaces, icon: \.space).tag(BillieTab.spaces)
+                } label: {
+                    EmptyView()
+                }
+                .pickerStyle(.inline)
+            } label: {
+                HStack(spacing: 4) {
+                    titleText
+                    CompoundIcon(\.chevronDown, size: .xSmall, relativeTo: .compound.bodyMD)
+                        .foregroundStyle(.compound.iconSecondary)
+                }
+                .padding(.leading, 12)
+                .padding(.trailing, 8)
+                .padding(.vertical, 5)
+                .background(Capsule().fill(Color.compound.bgSubtleSecondary))
+                .contentShape(Capsule())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("\(title), switch between chats and spaces")
+        } else {
+            titleText
+        }
+    }
+
+    private var titleText: some View {
+        Text(title)
+            .font(.compound.bodyLGSemibold)
+            .foregroundStyle(.compound.textPrimary)
+            .lineLimit(1)
+            .fixedSize()
     }
 }

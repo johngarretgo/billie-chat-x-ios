@@ -163,7 +163,7 @@ struct SpacesScreen: View {
     private var toolbar: some ToolbarContent {
         // Billie Chat X: the same header as Chats (there's no tab bar); + creates a space here.
         ToolbarItem(placement: Compound.supportsGlass ? .title : .principal) {
-            BillieScreenHeader(title: L10n.screenSpaceListTitle,
+            BillieScreenHeader(title: L10n.screenSpaceListTitle, tab: .spaces,
                                avatar: AvatarSettingsButton(userProfile: context.viewState.userProfile,
                                                             availableSessions: context.viewState.availableSessions,
                                                             mediaProvider: context.mediaProvider) { action in

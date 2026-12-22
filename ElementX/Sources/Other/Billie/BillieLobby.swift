@@ -142,6 +142,7 @@ enum BillieLobbyAction {
 }
 
 struct BillieLobbyScreen: View {
+    @Environment(\.billieShowsSidebarToggle) private var showsSidebarToggle
     let model: BillieLobbyModel
     var now = Date.now
 
@@ -195,6 +196,13 @@ struct BillieLobbyScreen: View {
         }
         .foregroundStyle(.compound.textPrimary)
         .frame(maxWidth: .infinity)
+        .overlay(alignment: .leading) {
+            if showsSidebarToggle, !isStatic {
+                BillieSidebarToggleButton()
+                    .buttonStyle(.borderless)
+                    .foregroundStyle(.compound.iconPrimary)
+            }
+        }
         .padding(.top, 14)
     }
 

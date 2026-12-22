@@ -331,6 +331,29 @@ import SwiftUI
 extension EnvironmentValues {
     /// Whether or not the current view is part of the sidebar module of a `NavigationSplitCoordinator`.
     @Entry var isInSidebar = false
+    /// Billie Chat X: whether the view is the detail column of a side-by-side split, which shows the sidebar toggle.
+    @Entry var billieShowsSidebarToggle = false
+}
+
+/// Billie Chat X: shows or hides the chat list beside a chat (landscape split).
+enum BillieSidebar {
+    static let didToggle = Notification.Name("billieSidebarDidToggle")
+    static var isHidden = false
+
+    static func toggle() {
+        isHidden.toggle()
+        NotificationCenter.default.post(name: didToggle, object: nil)
+    }
+}
+
+/// The sidebar toggle, at the leading edge of the detail column's header.
+struct BillieSidebarToggleButton: View {
+    var body: some View {
+        Button { BillieSidebar.toggle() } label: {
+            CompoundIcon(\.sidebar)
+        }
+        .accessibilityLabel(BillieSidebar.isHidden ? "Show chat list" : "Hide chat list")
+    }
 }
 
 private struct NavigationSplitCoordinatorView: View {
@@ -394,16 +417,27 @@ private struct NavigationSplitCoordinatorView: View {
                 }
             }
             .environment(\.isInSidebar, true)
+            .toolbar(removing: .sidebarToggle)
             // The tab rail's background tracks the detail module, so exclude the sidebar's background value.
             .transformPreference(CompoundBackgroundPreferenceKey.self) { $0 = nil }
             .overlay(alignment: .trailing) { NavigationSidebarDivider() }
         } detail: {
-            if let detailModule = navigationSplitCoordinator.detailModule {
-                detailModule.coordinator?.toPresentable()
-                    .id(detailModule.id)
-            } else {
-                navigationSplitCoordinator.placeholderModule.coordinator?.toPresentable()
-                    .id(navigationSplitCoordinator.placeholderModule.id)
+            Group {
+                if let detailModule = navigationSplitCoordinator.detailModule {
+                    detailModule.coordinator?.toPresentable()
+                        .id(detailModule.id)
+                } else {
+                    navigationSplitCoordinator.placeholderModule.coordinator?.toPresentable()
+                        .id(navigationSplitCoordinator.placeholderModule.id)
+                }
+            }
+            .environment(\.billieShowsSidebarToggle, true)
+        }
+        .toolbar(removing: .sidebarToggle)
+        .onAppear { navigationSplitCoordinator.columnVisibility = BillieSidebar.isHidden ? .detailOnly : .all }
+        .onReceive(NotificationCenter.default.publisher(for: BillieSidebar.didToggle)) { _ in
+            withAnimation(.elementDefault) {
+                navigationSplitCoordinator.columnVisibility = BillieSidebar.isHidden ? .detailOnly : .all
             }
         }
         .navigationSplitViewStyle(.balanced)

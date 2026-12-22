@@ -253,11 +253,16 @@ private struct NavigationTabCoordinatorView<Tag: Hashable>: View {
     @Bindable var navigationTabCoordinator: NavigationTabCoordinator<Tag>
     
     @State private var standardAppearance = UITabBarAppearance()
+    /// Billie Chat X: portrait on a phone-sized screen (a foldable unfolded reports a regular width there).
+    @State private var isNarrowPortrait = false
     @State private var railBackgroundColor: Color = .compound.bgCanvasDefault
     
     var body: some View {
         tabView
-            .environment(\.tabViewHorizontalSizeClass, horizontalSizeClass)
+            .environment(\.tabViewHorizontalSizeClass, isNarrowPortrait ? .compact : horizontalSizeClass)
+            .onGeometryChange(for: Bool.self) { proxy in
+                proxy.size.height > proxy.size.width && proxy.size.width < 700
+            } action: { isNarrowPortrait = $0 }
             .sheet(item: $navigationTabCoordinator.sheetModule) { module in
                 module.coordinator?.toPresentable()
                     .id(module.id)

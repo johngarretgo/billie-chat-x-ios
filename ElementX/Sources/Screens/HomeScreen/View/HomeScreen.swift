@@ -75,7 +75,7 @@ struct HomeScreen: View {
         // Billie Chat X: one header row, avatar and a small title, then the tab buttons (there's no tab bar).
         // It's all in the title item: on phones that dock toolbars on a vertical edge, trailing items move there.
         ToolbarItem(placement: Compound.supportsGlass ? .title : .principal) {
-            BillieScreenHeader(title: title,
+            BillieScreenHeader(title: title, tab: .chats,
                                avatar: settingsButton.buttonStyle(.borderless),
                                buttons: BillieTabButtons(current: .chats,
                                                          onNew: canStartChat ? { context.send(viewAction: .startChat) } : nil))
