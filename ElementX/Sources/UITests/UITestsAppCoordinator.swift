@@ -632,6 +632,71 @@ class MockScreen: Identifiable {
             retainedState.append(flowCoordinator)
             
             return nil
+        case .billieScreenshots:
+            let userID = "@mock:client.com"
+            let userSettings = appSettings.userSettings(for: userID)
+            userSettings.account.hasRunIdentityConfirmationOnboarding = true
+            userSettings.app.hasRunNotificationPermissionsOnboarding = true
+            userSettings.app.analyticsConsentState = .optedOut
+            
+            let roomSummaries = BillieScreenshotFixtures.rooms
+            
+            let clientProxy = ClientProxyMock(.init(userID: userID,
+                                                    deviceID: "MOCKCLIENT",
+                                                    roomSummaryProvider: RoomSummaryProviderMock(.init(state: .loaded(roomSummaries))),
+                                                    spaceServiceConfiguration: .init(topLevelSpaces: .mockSpaceList.filter(\.isSpace) + .mockSingleRoom),
+                                                    roomPreviews: [SpaceServiceRoom].mockSpaceList.map { RoomPreviewProxyMock(spaceServiceRoom: $0) },
+                                                    defaultRoomMembers: .allMembersAsAdmin))
+            clientProxy.recentlyVisitedRoomsFilterReturnValue = []
+            clientProxy.roomForIdentifierClosure = { @MainActor identifier in
+                guard let room = roomSummaries.first(where: { $0.id == identifier }) else { return nil }
+                let roomProxy = JoinedRoomProxyMock(.init(id: room.id, name: room.name, avatarURL: room.avatarURL,
+                                                          isDirect: room.isDirect, hasOngoingCall: false, members: .allMembersAsAdmin))
+                roomProxy.loadOrFetchEventDetailsForReturnValue = .success(TimelineEventSDKMock())
+                return .joined(roomProxy)
+            }
+            
+            // The tab bar remains hidden for the non-spaces tests as we don't supply any mock spaces.
+            let spaceServiceProxy = SpaceServiceProxyMock(.init())
+            clientProxy.spaceService = spaceServiceProxy
+            
+            let appMediator = AppMediatorMock(.init())
+            appMediator.windowManager = windowManager
+            
+            let itemProvider = SignallingTimelineItemProviderMock(itemProxies: BillieScreenshotFixtures.featuredTimeline, paginationState: .init(backward: .endReached, forward: .endReached))
+            
+            let timelineController = makeSignallingTimelineController(itemProvider: itemProvider,
+                                                                      roomProxy: JoinedRoomProxyMock(.init()))
+            
+            let timelineControllerFactory = TimelineControllerFactoryMock(.init(timelineController: timelineController, threadTimelineController: timelineController))
+            
+            let userSession = UserSessionMock(.init(clientProxy: clientProxy, userSettings: userSettings))
+            let flowCoordinator = UserSessionFlowCoordinator(isNewLogin: false,
+                                                             navigationRootCoordinator: navigationRootCoordinator,
+                                                             appLockService: AppLockService(keychainController: KeychainControllerMock(),
+                                                                                            appSettings: appSettings),
+                                                             flowParameters: CommonFlowParameters(userSession: userSession,
+                                                                                                  availableSessionsPublisher: .init([.init(userSession: userSession)]),
+                                                                                                  bugReportService: BugReportServiceMock(.init()),
+                                                                                                  timelineControllerFactory: timelineControllerFactory,
+                                                                                                  emojiProvider: EmojiProvider(userSettings: userSession.userSettings),
+                                                                                                  linkMetadataProvider: LinkMetadataProvider(userSession: UserSessionMock(.init())),
+                                                                                                  appMediator: appMediator,
+                                                                                                  analytics: analytics,
+                                                                                                  userIndicatorController: UserIndicatorControllerMock(),
+                                                                                                  stateMachineFactory: StateMachineFactory()))
+            
+            flowCoordinator.start()
+            if ProcessInfo.processInfo.environment["BILLIE_SHOT_ROOM"] != nil {
+                Task {
+                    try? await Task.sleep(for: .seconds(1))
+                    await flowCoordinator.handleAppRoute(.room(roomID: BillieScreenshotFixtures.featuredRoomID, via: []), animated: false)
+                }
+            }
+            
+            retainedState.append(flowCoordinator)
+            
+            return nil
         case .rootFlow, .rootFlowSignedIn, .rootFlowShare, .rootFlowShareMedia, .rootFlowPermalink, .rootFlowRemoteLogout, .rootFlowSessionVerification:
             let userID = "@mock:client.com"
             let userSettings = appSettings.userSettings(for: userID)

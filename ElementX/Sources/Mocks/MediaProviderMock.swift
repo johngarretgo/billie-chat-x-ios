@@ -20,6 +20,11 @@ extension MediaProviderMock {
                 return nil
             }
             
+            if let url = mediaSource?.url, url.scheme == "mxc", url.host() == "billie-icon",
+               let file = Bundle.main.url(forResource: url.lastPathComponent, withExtension: "png", subdirectory: "BillieRoomIcons") {
+                return UIImage(contentsOfFile: file.path(percentEncoded: false))
+            }
+            
             if mediaSource?.url == .mockMXCImage {
                 if let url = Bundle.main.url(forResource: "preview_image", withExtension: "jpg"),
                    let data = try? Data(contentsOf: url) {

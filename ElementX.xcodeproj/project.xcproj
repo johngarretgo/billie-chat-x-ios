@@ -3461,6 +3461,7 @@
               "kind": "group",
               "path": "UITests",
               "children": [
+                { "path": "BillieScreenshotFixtures.swift", "target-membership": [ "ElementX/compile-sources" ] },
                 { "path": "BlankFormCoordinator.swift", "target-membership": [ "ElementX/compile-sources" ] },
                 { "path": "UITestsAppCoordinator.swift", "target-membership": [ "ElementX/compile-sources" ] },
                 { "path": "UITestsNotificationCenter.swift", "target-membership": [ "ElementX/compile-sources" ] },

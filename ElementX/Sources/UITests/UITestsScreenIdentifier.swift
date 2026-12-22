@@ -57,6 +57,7 @@ enum UITestsScreenIdentifier: String {
     case userSessionScreenReply
     case userSessionSpacesFlow
     case autoUpdatingTimeline
+    case billieScreenshots
 }
 
 extension UITestsScreenIdentifier: CustomStringConvertible {

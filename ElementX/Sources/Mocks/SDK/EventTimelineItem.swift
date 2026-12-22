@@ -24,6 +24,7 @@ nonisolated struct EventTimelineItemSDKMockConfiguration {
                                                                inReplyTo: nil,
                                                                threadRoot: nil,
                                                                threadSummary: nil))
+    var timestamp: Date = .mock
 }
 
 nonisolated extension EventTimelineItem {
@@ -43,7 +44,7 @@ nonisolated extension EventTimelineItem {
                   content: configuration.content,
                   reactions: [],
                   eventTypeRaw: nil,
-                  timestamp: UInt64(Date.mock.timeIntervalSince1970 * 1000),
+                  timestamp: UInt64(configuration.timestamp.timeIntervalSince1970 * 1000),
                   localSendState: nil,
                   editSendState: nil,
                   redactionSendState: nil,
