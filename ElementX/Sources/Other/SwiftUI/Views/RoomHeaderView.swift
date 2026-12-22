@@ -63,6 +63,11 @@ struct RoomHeaderView: View {
                         .foregroundStyle(.compound.textSecondary)
                 }
             }
+            
+            // Billie Chat X: shows that tapping the header opens the chat's settings.
+            CompoundIcon(\.chevronDown, size: .xSmall, relativeTo: .compound.bodyMD)
+                .foregroundStyle(.compound.iconSecondary)
+                .accessibilityHidden(true)
         }
     }
     

@@ -95,27 +95,6 @@ struct ComposerToolbar: View {
         }
     }
     
-    /// One emoji button; its sheet has the Emoji, Sticker and GIF tabs.
-    private var billieExpressionButtons: some View {
-        // Round, like the + and microphone buttons beside it.
-        billieExpressionButton(.emoji, label: "Emoji, stickers and GIFs") {
-            CompoundIcon(\.reaction,
-                         size: Compound.supportsGlass ? .medium : .small,
-                         relativeTo: .compound.headingLG)
-        }
-    }
-    
-    private func billieExpressionButton(_ tab: BillieExpressionTab, label: String, @ViewBuilder icon: () -> some View) -> some View {
-        Button {
-            context.composerFocused = false
-            billieExpressionTab = tab
-        } label: {
-            icon()
-        }
-        .buttonStyle(ComposerToolbarButtonStyle())
-        .accessibilityLabel(label)
-    }
-    
     private var suggestionView: some View {
         CompletionSuggestionView(mediaProvider: context.mediaProvider,
                                  items: context.viewState.suggestions,
@@ -134,15 +113,21 @@ struct ComposerToolbar: View {
                         .scaledFrame(size: Compound.supportsGlass ? 44 : 36, relativeTo: .compound.headingLG)
                         .scaledPadding(.vertical, trailingButtonVerticalPadding, relativeTo: .compound.headingLG)
                 } else if context.viewState.showSendButton {
-                    sendButton
-                        .scaledPadding(.vertical, trailingButtonVerticalPadding, relativeTo: .compound.headingLG)
+                    billieTrailingButton(sendButton)
                 } else {
-                    voiceMessageRecordingButton(mode: context.viewState.isVoiceMessageModeActivated ? .recording : .idle)
-                        .scaledPadding(.vertical, trailingButtonVerticalPadding, relativeTo: .compound.headingLG)
+                    billieTrailingButton(voiceMessageRecordingButton(mode: context.viewState.isVoiceMessageModeActivated ? .recording : .idle))
                 }
             }
         }
         .animation(.linear(duration: 0.15), value: context.viewState.composerMode)
+    }
+    
+    /// Billie Chat X: the send / microphone button, a little smaller now the emoji sits inside the message box.
+    private func billieTrailingButton(_ button: some View) -> some View {
+        button
+            .scaleEffect(0.84)
+            .frame(width: 38, height: 38)
+            .scaledPadding(.vertical, trailingButtonVerticalPadding + 3, relativeTo: .compound.headingLG)
     }
     
     private var bottomBar: some View {
@@ -170,10 +155,22 @@ struct ComposerToolbar: View {
                         .scaledPadding(.vertical, buttonVerticalPadding, relativeTo: .compound.headingLG)
                 }
                 messageComposer
-                if !context.composerFormattingEnabled {
-                    billieExpressionButtons
-                        .scaledPadding(.vertical, buttonVerticalPadding, relativeTo: .compound.headingLG)
-                }
+                    .environment(\.billieComposerTrailingInset, showsEmojiInsideComposer ? 30 : 0)
+                    .overlay(alignment: .bottomTrailing) {
+                        if showsEmojiInsideComposer {
+                            Button {
+                                context.composerFocused = false
+                                billieExpressionTab = .emoji
+                            } label: {
+                                CompoundIcon(\.reaction, size: .medium, relativeTo: .compound.headingLG)
+                                    .foregroundStyle(.compound.iconSecondary)
+                                    .padding(9)
+                                    .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("Emoji, stickers and GIFs")
+                        }
+                    }
             }
             .opacity(context.viewState.isVoiceMessageModeActivated ? 0 : 1)
             
@@ -182,6 +179,10 @@ struct ComposerToolbar: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
+    }
+    
+    private var showsEmojiInsideComposer: Bool {
+        !context.composerFormattingEnabled
     }
     
     private var closeRTEButton: some View {
@@ -358,6 +359,11 @@ struct ComposerToolbar: View {
             context.send(viewAction: .voiceMessage(.scrubPlayback(scrubbing: isScrubbing)))
         }
     }
+}
+
+extension EnvironmentValues {
+    /// Room kept free at the message box's trailing edge for the emoji button inside it.
+    @Entry var billieComposerTrailingInset: CGFloat = 0
 }
 
 struct ComposerToolbarButtonStyle: ButtonStyle {
