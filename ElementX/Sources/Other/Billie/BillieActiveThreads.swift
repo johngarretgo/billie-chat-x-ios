@@ -23,7 +23,7 @@ final class BillieActiveThreads {
 
     private(set) var threads: [String: [Thread]] = [:]
     private var loadedAt: [String: Date] = [:]
-    private var services: [String: RoomThreadListServiceProxyProtocol] = [:]
+    private static let maxPages = 5
 
     /// Refreshes the threads of chats with a message in the last 2 days (at most every 2 minutes per chat).
     func refresh(rooms: [(id: String, lastMessageDate: Date?)]) async {
@@ -34,38 +34,59 @@ final class BillieActiveThreads {
             if let last = loadedAt[room.id], Date.now.timeIntervalSince(last) < Self.refreshInterval { continue }
             loadedAt[room.id] = .now
 
-            let service: RoomThreadListServiceProxyProtocol
-            if let existing = services[room.id] {
-                service = existing
-            } else {
-                guard let roomProxy = await BillieAccount.shared.room(room.id) else { continue }
-                service = roomProxy.threadListService()
-                services[room.id] = service
-            }
-            if service.itemsPublisher.value.isEmpty {
-                _ = await service.paginate()
-            }
+            guard let replies = await Self.recentThreadReplies(roomID: room.id, cutoff: cutoff) else { continue }
             await BillieThreadNames.shared.load(roomID: room.id)
-            threads[room.id] = Self.active(service.itemsPublisher.value, roomID: room.id, cutoff: cutoff)
+            if !replies.isEmpty {
+                await BillieThreadSummaries.shared.load(roomID: room.id)
+            }
+            threads[room.id] = replies
+                .sorted { $0.value.latest > $1.value.latest }
+                .prefix(5)
+                .map { rootID, activity in
+                    let title = BillieThreadNames.shared.name(roomID: room.id, threadRootID: rootID)
+                        ?? BillieThreadSummaries.shared.rootTitle(roomID: room.id, rootEventID: rootID)
+                        ?? L10n.commonThread
+                    return Thread(id: rootID, title: title, latest: activity.latest, replies: activity.count)
+                }
         }
     }
 
-    private static func active(_ items: [RoomThreadListItem], roomID: String, cutoff: Date) -> [Thread] {
-        items.compactMap { item -> Thread? in
-            let latest = item.latestMessageDetails?.timestamp ?? item.rootMessageDetails.timestamp
-            guard latest > cutoff else { return nil }
-            let firstLine = item.rootMessageDetails.message.map { String($0.characters) }?
-                .split(whereSeparator: \.isNewline).first.map(String.init)
-            let title = BillieThreadNames.shared.name(roomID: roomID, threadRootID: item.id) ?? firstLine ?? L10n.commonThread
-            return Thread(id: item.id, title: title, latest: latest, replies: item.numberOfReplies)
+    /// The threads with a reply since `cutoff`, read from the room's recent messages: a thread reply's
+    /// `m.relates_to` stays readable in encrypted rooms. The server's thread list can't be used for this,
+    /// as it leaves out the latest reply of older threads.
+    private static func recentThreadReplies(roomID: String, cutoff: Date) async -> [String: (latest: Date, count: UInt)]? {
+        var replies: [String: (latest: Date, count: UInt)] = [:]
+        var from: String?
+        for _ in 0..<maxPages {
+            var path = "/_matrix/client/v3/rooms/\(BillieAccount.encode(roomID))/messages?dir=b&limit=100"
+            if let from { path += "&from=\(BillieAccount.encode(from))" }
+            guard let result = await BillieAccount.shared.clientAPI("GET", path),
+                  result.status == 200, let json = result.json else {
+                return from == nil ? nil : replies
+            }
+            let events = json["chunk"] as? [[String: Any]] ?? []
+            var reachedCutoff = events.isEmpty
+            for event in events {
+                guard let timestamp = event["origin_server_ts"] as? Double else { continue }
+                let date = Date(timeIntervalSince1970: timestamp / 1000)
+                if date < cutoff {
+                    reachedCutoff = true
+                    continue
+                }
+                guard let content = event["content"] as? [String: Any],
+                      let relation = content["m.relates_to"] as? [String: Any],
+                      relation["rel_type"] as? String == "m.thread",
+                      let rootID = relation["event_id"] as? String else { continue }
+                let previous = replies[rootID]
+                replies[rootID] = (max(previous?.latest ?? date, date), (previous?.count ?? 0) + 1)
+            }
+            guard !reachedCutoff, let end = json["end"] as? String else { break }
+            from = end
         }
-        .sorted { $0.latest > $1.latest }
-        .prefix(5)
-        .map(\.self)
+        return replies
     }
 }
 
-/// The active threads under a chat in the chat list, with a fold arrow.
 struct BillieActiveThreadRows: View {
     let roomID: String
     let threads: [BillieActiveThreads.Thread]
