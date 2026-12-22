@@ -133,6 +133,7 @@ class RoomScreenViewModel: RoomScreenViewModelType, RoomScreenViewModelProtocol 
             // and fully read for Synapse to clear this room from the app's badge count.
             _ = await roomProxy.markAsRead(receiptType: userSettings.account.sharePresence ? .read : .readPrivate)
             _ = await roomProxy.markAsRead(receiptType: .fullyRead)
+            await BillieReadRepair.ensureRead(roomProxy, isPrivate: !userSettings.account.sharePresence)
         }
         state.bindings.mediaPreviewViewModel?.dismissImmediately()
         state.bindings.mediaPreviewViewModel = nil

@@ -162,6 +162,9 @@ extension RoomInfoProxyMock {
         successor = configuration.successor
         isFavourite = false
         isMarkedUnread = false
+        unreadMessagesCount = 0
+        unreadNotificationsCount = 0
+        unreadMentionsCount = 0
         canonicalAlias = configuration.canonicalAlias
         alternativeAliases = configuration.alternativeAliases
         membership = configuration.membership

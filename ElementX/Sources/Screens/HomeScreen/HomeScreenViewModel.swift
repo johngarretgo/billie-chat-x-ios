@@ -297,6 +297,7 @@ class HomeScreenViewModel: HomeScreenViewModelType, HomeScreenViewModelProtocol 
                     if case .failure(let error) = await roomProxy.markAsRead(receiptType: userSettings.account.sharePresence ? .read : .readPrivate) {
                         MXLog.error("Failed marking room \(roomIdentifier) as read with error: \(error)")
                     }
+                    await BillieReadRepair.ensureRead(roomProxy, isPrivate: !userSettings.account.sharePresence)
                 case .failure(let error):
                     MXLog.error("Failed flagging room \(roomIdentifier) as read with error: \(error)")
                 }
