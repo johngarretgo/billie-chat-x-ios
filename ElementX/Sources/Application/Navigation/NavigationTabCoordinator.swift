@@ -253,24 +253,20 @@ private struct NavigationTabCoordinatorView<Tag: Hashable>: View {
     @Bindable var navigationTabCoordinator: NavigationTabCoordinator<Tag>
     
     @State private var standardAppearance = UITabBarAppearance()
-    /// Billie Chat X: a phone in portrait gets the phone layout (a foldable unfolded reports a regular width there).
-    /// Applied only while active: swapping split ↔ stack during the app switcher snapshot can blow the
-    /// 10 s scene-update watchdog.
-    @State private var isPhonePortrait = BilliePhoneOrientation.shared.isPortrait
+    /// Billie Chat X: the size class the screens lay out for. A phone in portrait gets the phone layout (a foldable
+    /// unfolded reports a regular width there). Changed only while active: the app switcher snapshot lays the app
+    /// out at another size, and swapping split ↔ stack then blows the 10 s scene-update watchdog.
+    @State private var layoutSizeClass: UserInterfaceSizeClass?
     @Environment(\.scenePhase) private var scenePhase
     @State private var railBackgroundColor: Color = .compound.bgCanvasDefault
     
     var body: some View {
         tabView
-            .environment(\.tabViewHorizontalSizeClass, isPhonePortrait ? .compact : horizontalSizeClass)
-            .environment(\.horizontalSizeClass, isPhonePortrait ? .compact : horizontalSizeClass)
-            .onChange(of: BilliePhoneOrientation.shared.isPortrait) { _, isPortrait in
-                if scenePhase == .active, isPhonePortrait != isPortrait { isPhonePortrait = isPortrait }
-            }
-            .onChange(of: scenePhase) { _, phase in
-                let isPortrait = BilliePhoneOrientation.shared.isPortrait
-                if phase == .active, isPhonePortrait != isPortrait { isPhonePortrait = isPortrait }
-            }
+            .environment(\.tabViewHorizontalSizeClass, layoutSizeClass ?? targetSizeClass)
+            .environment(\.horizontalSizeClass, layoutSizeClass ?? targetSizeClass)
+            .onAppear { layoutSizeClass = targetSizeClass }
+            .onChange(of: targetSizeClass) { updateLayoutSizeClass() }
+            .onChange(of: scenePhase) { updateLayoutSizeClass() }
             .sheet(item: $navigationTabCoordinator.sheetModule) { module in
                 module.coordinator?.toPresentable()
                     .id(module.id)
@@ -279,6 +275,15 @@ private struct NavigationTabCoordinatorView<Tag: Hashable>: View {
                 module.coordinator?.toPresentable()
                     .id(module.id)
             }
+    }
+    
+    private var targetSizeClass: UserInterfaceSizeClass? {
+        BilliePhoneOrientation.shared.isPortrait ? .compact : horizontalSizeClass
+    }
+    
+    private func updateLayoutSizeClass() {
+        guard scenePhase == .active, layoutSizeClass != targetSizeClass else { return }
+        layoutSizeClass = targetSizeClass
     }
     
     @ViewBuilder

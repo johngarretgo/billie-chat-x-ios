@@ -755,9 +755,13 @@ private struct NavigationStackCoordinatorView: View {
         NavigationStack(path: $navigationStackCoordinator.stackModules) {
             navigationStackCoordinator.rootModule?.coordinator?.toPresentable()
                 .id(navigationStackCoordinator.rootModule?.id) // Is a nil ID ok?
+                .toolbar(removing: .sidebarToggle)
                 .navigationDestination(for: NavigationModule.self) { module in
                     module.coordinator?.toPresentable()
                         .id(module.id)
+                        // Billie Chat X: the system's sidebar button never shows; BillieSidebarToggleButton
+                        // shows in the split view's detail column only.
+                        .toolbar(removing: .sidebarToggle)
                 }
         }
         .sheet(item: $navigationStackCoordinator.sheetModule) { module in

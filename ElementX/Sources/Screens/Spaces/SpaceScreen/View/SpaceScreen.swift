@@ -11,6 +11,7 @@ import SwiftUI
 
 struct SpaceScreen: View {
     @Bindable var context: SpaceScreenViewModel.Context
+    @Environment(\.billieShowsSidebarToggle) private var showsSidebarToggle
     
     private var isEditModeActive: Bool {
         context.viewState.editMode != .inactive
@@ -91,6 +92,12 @@ struct SpaceScreen: View {
     
     @ToolbarContentBuilder
     var toolbar: some ToolbarContent {
+        if showsSidebarToggle, !isEditModeActive {
+            ToolbarItem(placement: .topBarLeading) {
+                BillieSidebarToggleButton()
+            }
+        }
+        
         if isEditModeActive {
             ToolbarItem(placement: .cancellationAction) {
                 Button(L10n.actionCancel, role: .cancel) {
