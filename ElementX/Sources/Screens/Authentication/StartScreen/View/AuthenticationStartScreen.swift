@@ -94,7 +94,7 @@ struct AuthenticationStartScreen: View {
                             .foregroundColor(.compound.textPrimary)
                             .multilineTextAlignment(.center)
                             .accessibilityAddTraits(.isHeader)
-                        Text("Chat with your BillEase team.")
+                        Text("Chat with your team.")
                             .font(.compound.bodyLG)
                             .foregroundColor(.compound.textPrimary)
                             .multilineTextAlignment(.center)
