@@ -136,7 +136,8 @@ final nonisolated class AppSettings: @unchecked Sendable {
     /// match the last part of the user ID. For example `example.com` and not `https://matrix.example.com`.
     private(set) var accountProviders: [AccountProvider] = [.managed(serverName: "matrix.billease.ph", baseURL: "https://matrix.billease.ph")]
     /// Whether or not the user is allowed to manually enter their own account provider or must select from one of `defaultAccountProviders`.
-    private(set) var allowOtherAccountProviders = false
+    // Billie: matrix.billease.ph is the default; other servers (e.g. matrix.org for App Review) can be chosen.
+    private(set) var allowOtherAccountProviders = true
     /// Billie: other Matrix server names of the company server, accepted from QR codes (user IDs end in `:fdfc.io`).
     let billieServerNameAliases = ["fdfc.io"]
     /// Whether the components surrounding the app brand/logo should be hidden or not
@@ -155,9 +156,9 @@ final nonisolated class AppSettings: @unchecked Sendable {
     private(set) var copyrightURL: URL = "https://billiechat.com"
     /// A URL that contains the app's Terms of use.
     // The sign-in server requires the terms and privacy links on the same host as websiteURL.
-    private(set) var acceptableUseURL: URL = "https://billiechat.com"
+    private(set) var acceptableUseURL: URL = "https://billiechat.com/terms"
     /// A URL that contains the app's Privacy Policy.
-    private(set) var privacyURL: URL = "https://billiechat.com"
+    private(set) var privacyURL: URL = "https://billiechat.com/privacy"
     /// A URL where users can go read more about encryption in general.
     private(set) var encryptionURL: URL = "https://element.io/help#encryption"
     /// A URL where users can go read more about device verification..
@@ -234,7 +235,7 @@ final nonisolated class AppSettings: @unchecked Sendable {
     /// Whether or not the Create Account button is shown on the start screen.
     ///
     /// **Note:** Setting this to false doesn't prevent someone from creating an account when the selected homeserver's MAS allows registration.
-    let showCreateAccountButton = true
+    let showCreateAccountButton = false
     
     /// The maximum number of simultaneous user sessions that the app allows.
     let multiAccountUserSessionLimit = 5

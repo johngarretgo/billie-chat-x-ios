@@ -215,11 +215,7 @@ struct SettingsScreen: View {
                     })
                     .accessibilityIdentifier(A11yIdentifiers.settingsScreen.screenLock)
             
-            ListRow(label: .default(title: L10n.commonLocationSharing,
-                                    icon: \.locationPin),
-                    kind: .navigationLink {
-                        context.send(viewAction: .locationSharing)
-                    })
+            // Billie: no Location sharing row; there is no map service, so location sharing is off.
             
             if context.viewState.showAnalyticsSettings {
                 ListRow(label: .default(title: L10n.commonAnalytics,

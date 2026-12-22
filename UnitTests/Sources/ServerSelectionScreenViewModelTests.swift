@@ -321,7 +321,7 @@ struct ServerSelectionScreenViewModelTests {
         let typedSoFar = "ma"
         let nextCharacter = "t"
         let typed = typedSoFar + nextCharacter
-        let expectedAddress = "matrix.org"
+        let expectedAddress = "matrix.billease.ph"
         textField.text = typedSoFar
         let deferred = deferFulfillment(context.observe(\.serverNameOrBaseURL)) { $0 == expectedAddress }
         _ = textField.delegate?.textField?(textField, shouldChangeCharactersIn: NSRange(location: typedSoFar.count, length: 0), replacementString: nextCharacter)

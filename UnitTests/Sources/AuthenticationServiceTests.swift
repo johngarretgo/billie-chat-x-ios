@@ -102,7 +102,7 @@ struct AuthenticationServiceTests {
         }
         
         #expect(service.flow == .login)
-        #expect(service.homeserver.value == .init(accountProvider: .managed(serverName: "matrix.org", baseURL: "https://matrix-client.matrix.org"),
+        #expect(service.homeserver.value == .init(accountProvider: .managed(serverName: "matrix.billease.ph", baseURL: "https://matrix.billease.ph"),
                                                   loginMode: .unknown))
     }
     
@@ -134,7 +134,7 @@ struct AuthenticationServiceTests {
         
         // Then the default state should be restored.
         #expect(service.flow == .login)
-        #expect(service.homeserver.value == .init(accountProvider: .managed(serverName: "matrix.org", baseURL: "https://matrix-client.matrix.org"),
+        #expect(service.homeserver.value == .init(accountProvider: .managed(serverName: "matrix.billease.ph", baseURL: "https://matrix.billease.ph"),
                                                   loginMode: .unknown))
         #expect(targetContext.statePublisher.value.authenticationHomeserver == .undiscovered)
     }
