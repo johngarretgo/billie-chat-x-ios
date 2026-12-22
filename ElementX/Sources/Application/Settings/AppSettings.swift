@@ -137,6 +137,8 @@ final nonisolated class AppSettings: @unchecked Sendable {
     private(set) var accountProviders: [AccountProvider] = [.managed(serverName: "matrix.billease.ph", baseURL: "https://matrix.billease.ph")]
     /// Whether or not the user is allowed to manually enter their own account provider or must select from one of `defaultAccountProviders`.
     private(set) var allowOtherAccountProviders = false
+    /// Billie: other Matrix server names of the company server, accepted from QR codes (user IDs end in `:fdfc.io`).
+    let billieServerNameAliases = ["fdfc.io"]
     /// Whether the components surrounding the app brand/logo should be hidden or not
     private(set) var hideBrandChrome = false
     

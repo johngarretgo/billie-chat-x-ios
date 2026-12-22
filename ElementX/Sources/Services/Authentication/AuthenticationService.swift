@@ -213,7 +213,12 @@ class AuthenticationService: AuthenticationServiceProtocol {
             // A base URL from the QR code is expected to be a valid URL when present.
             let scannedBaseURL = qrData.baseUrl().flatMap(URL.init(string:))
             
-            guard appSettings.accountProviders.contains(serverName: qrData.serverName(), orBaseURL: scannedBaseURL) else {
+            let isBillieServer = qrData.serverName().map(appSettings.billieServerNameAliases.contains) ?? false
+                || appSettings.accountProviders.contains { provider in
+                    guard case let .managed(_, baseURL, _) = provider else { return false }
+                    return baseURL.host() == scannedBaseURL?.host()
+                }
+            guard isBillieServer || appSettings.accountProviders.contains(serverName: qrData.serverName(), orBaseURL: scannedBaseURL) else {
                 MXLog.error("The scanned QR code is for an account provider that isn't allowed.")
                 let error = QRCodeLoginError.providerNotAllowed(scannedProvider: scannedServerNameOrBaseURL,
                                                                 allowedProviders: appSettings.accountProviders.map(\.serverNameOrBaseURL))
