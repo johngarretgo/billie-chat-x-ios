@@ -255,14 +255,29 @@ private struct NavigationTabCoordinatorView<Tag: Hashable>: View {
     @State private var standardAppearance = UITabBarAppearance()
     /// Billie Chat X: portrait on a phone-sized screen (a foldable unfolded reports a regular width there).
     @State private var isNarrowPortrait = false
+    /// The latest measurement, applied only while active: the app switcher snapshot lays the app out at
+    /// another size, and swapping split ↔ stack during it can blow the 10 s scene-update watchdog.
+    @State private var measuredNarrowPortrait = false
+    @Environment(\.scenePhase) private var scenePhase
     @State private var railBackgroundColor: Color = .compound.bgCanvasDefault
     
     var body: some View {
         tabView
             .environment(\.tabViewHorizontalSizeClass, isNarrowPortrait ? .compact : horizontalSizeClass)
-            .onGeometryChange(for: Bool.self) { proxy in
-                proxy.size.height > proxy.size.width && proxy.size.width < 700
-            } action: { isNarrowPortrait = $0 }
+            // Measured on a background that ignores safe areas, so the keyboard (which shortens the content) can't flip it.
+            .background {
+                Color.clear
+                    .ignoresSafeArea()
+                    .onGeometryChange(for: Bool.self) { proxy in
+                        proxy.size.height > proxy.size.width && proxy.size.width < 700
+                    } action: { isNarrow in
+                        measuredNarrowPortrait = isNarrow
+                        if scenePhase == .active, isNarrowPortrait != isNarrow { isNarrowPortrait = isNarrow }
+                    }
+            }
+            .onChange(of: scenePhase) { _, phase in
+                if phase == .active, isNarrowPortrait != measuredNarrowPortrait { isNarrowPortrait = measuredNarrowPortrait }
+            }
             .sheet(item: $navigationTabCoordinator.sheetModule) { module in
                 module.coordinator?.toPresentable()
                     .id(module.id)
