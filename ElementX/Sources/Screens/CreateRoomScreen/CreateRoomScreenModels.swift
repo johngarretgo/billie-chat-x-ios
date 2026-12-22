@@ -112,6 +112,7 @@ enum CreateRoomScreenViewAction {
     case displayCameraPicker
     case displayMediaPicker
     case displayFilePicker
+    case selectStockIcon(URL)
     case removeImage
     case updateRoomName(String)
     case updateAliasLocalPart(String)

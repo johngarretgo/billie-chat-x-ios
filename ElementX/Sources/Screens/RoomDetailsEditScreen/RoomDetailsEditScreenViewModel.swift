@@ -79,6 +79,8 @@ class RoomDetailsEditScreenViewModel: RoomDetailsEditScreenViewModelType, RoomDe
             actionsSubject.send(.displayMediaPicker)
         case .displayFilePicker:
             actionsSubject.send(.displayFilePicker)
+        case .selectStockIcon(let url):
+            didSelectMediaUrl(url: url)
         case .removeImage:
             state.avatarURL = nil
             state.localMedia = nil

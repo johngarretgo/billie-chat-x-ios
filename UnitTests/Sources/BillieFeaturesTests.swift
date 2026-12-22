@@ -216,6 +216,16 @@ struct BillieFeaturesTests {
     }
     
     @Test
+    func stockRoomIconsAreBundled() throws {
+        #expect(BillieRoomIcon.all.count == 20)
+        for icon in BillieRoomIcon.all {
+            #expect(icon.bundleURL != nil, "missing \(icon.file).png")
+        }
+        let copy = try #require(BillieRoomIcon.all[0].temporaryCopy())
+        #expect(UIImage(contentsOfFile: copy.path(percentEncoded: false))?.size.width == 512)
+    }
+    
+    @Test
     func threadReplyFallbackIsHidden() {
         let fallback = #"{"type":"m.room.message","content":{"body":"hi","m.relates_to":{"rel_type":"m.thread","event_id":"$root","is_falling_back":true,"m.in_reply_to":{"event_id":"$prev"}}}}"#
         let realReply = #"{"type":"m.room.message","content":{"body":"hi","m.relates_to":{"rel_type":"m.thread","event_id":"$root","is_falling_back":false,"m.in_reply_to":{"event_id":"$prev"}}}}"#

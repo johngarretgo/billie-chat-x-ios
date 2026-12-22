@@ -280,6 +280,8 @@ targets:
     - path: ../Resources
     - path: ../BillieStickers
       type: folder
+    - path: ../BillieRoomIcons
+      type: folder
     - path: ../SupportingFiles
     - path: ../../Tools/Scripts/Templates/SimpleScreenExample/ElementX
     - path: ../../Components/DevelopmentAssets/Media

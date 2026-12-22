@@ -83,5 +83,6 @@ enum RoomDetailsEditScreenViewAction {
     case displayCameraPicker
     case displayMediaPicker
     case displayFilePicker
+    case selectStockIcon(URL)
     case removeImage
 }

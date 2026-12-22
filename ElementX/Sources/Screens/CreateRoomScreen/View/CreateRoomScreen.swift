@@ -12,6 +12,7 @@ import SwiftUI
 struct CreateRoomScreen: View {
     @ObservedObject var context: CreateRoomScreenViewModel.Context
     @FocusState private var focus: Focus?
+    @State private var isShowingStockIcons = false
     
     private enum Focus {
         case name
@@ -129,6 +130,9 @@ struct CreateRoomScreen: View {
         .accessibilityRemoveTraits(.isHeader)
         .buttonStyle(.plain)
         .accessibilityIdentifier(A11yIdentifiers.createRoomScreen.roomAvatar)
+        .sheet(isPresented: $isShowingStockIcons) {
+            BillieRoomIconPicker { context.send(viewAction: .selectStockIcon($0)) }
+        }
         .confirmationDialog("", isPresented: $context.showAttachmentConfirmationDialog) {
             Button(L10n.actionTakePhoto) {
                 context.send(viewAction: .displayCameraPicker)
@@ -143,6 +147,10 @@ struct CreateRoomScreen: View {
                 context.send(viewAction: .displayFilePicker)
             }
             .accessibilityIdentifier(A11yIdentifiers.createRoomScreen.filePicker)
+            
+            Button("Choose an icon") {
+                isShowingStockIcons = true
+            }
             
             if context.viewState.avatarImage != nil {
                 Button(L10n.actionRemove, role: .destructive) {

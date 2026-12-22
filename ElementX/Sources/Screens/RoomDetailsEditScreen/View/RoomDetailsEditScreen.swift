@@ -14,6 +14,7 @@ struct RoomDetailsEditScreen: View {
     
     private enum Focus { case name, topic }
     @FocusState private var focus: Focus?
+    @State private var isShowingStockIcons = false
     
     private var isSpace: Bool {
         context.viewState.isSpace
@@ -67,6 +68,9 @@ struct RoomDetailsEditScreen: View {
                 .accessibilityLabel(L10n.a11yEditAvatar)
                 .confirmationDialog("", isPresented: $context.showMediaSheet) {
                     mediaActionSheet
+                }
+                .sheet(isPresented: $isShowingStockIcons) {
+                    BillieRoomIconPicker { context.send(viewAction: .selectStockIcon($0)) }
                 }
         }
         .buttonStyle(EditAvatarButtonStyle())
@@ -130,6 +134,10 @@ struct RoomDetailsEditScreen: View {
             context.send(viewAction: .displayFilePicker)
         } label: {
             Text(L10n.actionChooseFile)
+        }
+        
+        Button("Choose an icon") {
+            isShowingStockIcons = true
         }
         
         if context.viewState.showDeleteImageAction {
