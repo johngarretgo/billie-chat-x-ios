@@ -364,10 +364,13 @@ struct TimelineItemBubbledStylerView<Content: View>: View {
                                   adjustedDeliveryStatus: adjustedDeliveryStatus,
                                   hasContentScanningFailure: hasContentScanningFailure,
                                   context: context)
-            .bubbleBackground(isOutgoing: timelineItem.isOutgoing,
-                              insets: isCompact && !hasContentScanningFailure ? timelineItem.compactInsets : timelineItem.bubbleInsets(hasContentScanningFailure: hasContentScanningFailure),
-                              color: hasContentScanningFailure ? .compound.bgCriticalSubtle : (isCompact ? timelineItem.compactBackgroundColor : timelineItem.bubbleBackgroundColor),
-                              borderColor: hasContentScanningFailure ? .compound.borderCriticalSubtle : nil)
+            .billieMessageBackground(isCompactUnclipped: isCompact && !hasContentScanningFailure && timelineItem.compactBackgroundColor == nil,
+                                     compactInsets: timelineItem.compactInsets) {
+                $0.bubbleBackground(isOutgoing: timelineItem.isOutgoing,
+                                    insets: isCompact && !hasContentScanningFailure ? timelineItem.compactInsets : timelineItem.bubbleInsets(hasContentScanningFailure: hasContentScanningFailure),
+                                    color: hasContentScanningFailure ? .compound.bgCriticalSubtle : (isCompact ? timelineItem.compactBackgroundColor : timelineItem.bubbleBackgroundColor),
+                                    borderColor: hasContentScanningFailure ? .compound.borderCriticalSubtle : nil)
+            }
             // Billie Chat X: the jumped-to message gets an outline, not a fill across the whole row.
             .overlay {
                 if isFocussed {
@@ -506,6 +509,19 @@ private extension EdgeInsets {
     }
     
     static var zero: Self = .init(around: 0)
+}
+
+private extension View {
+    /// Billie Chat X: compact messages have no bubble, so they skip its padding-and-clip; the clip cut reply borders at the edge.
+    @ViewBuilder
+    func billieMessageBackground(isCompactUnclipped: Bool, compactInsets: EdgeInsets,
+                                 bubble: (Self) -> some View) -> some View {
+        if isCompactUnclipped {
+            padding(compactInsets)
+        } else {
+            bubble(self)
+        }
+    }
 }
 
 private struct PinnedIndicatorViewModifier: ViewModifier {

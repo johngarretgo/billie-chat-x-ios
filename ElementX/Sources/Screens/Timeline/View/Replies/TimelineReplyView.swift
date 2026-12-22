@@ -293,7 +293,7 @@ private extension View {
             .background {
                 ZStack {
                     backgroundShape.fill(backgroundColor)
-                    backgroundShape.stroke(borderColor, lineWidth: 1.5)
+                    backgroundShape.strokeBorder(borderColor, lineWidth: 1.5)
                 }
             }
     }
