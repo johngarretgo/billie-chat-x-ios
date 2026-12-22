@@ -253,30 +253,23 @@ private struct NavigationTabCoordinatorView<Tag: Hashable>: View {
     @Bindable var navigationTabCoordinator: NavigationTabCoordinator<Tag>
     
     @State private var standardAppearance = UITabBarAppearance()
-    /// Billie Chat X: portrait on a phone-sized screen (a foldable unfolded reports a regular width there).
-    @State private var isNarrowPortrait = false
-    /// The latest measurement, applied only while active: the app switcher snapshot lays the app out at
-    /// another size, and swapping split ↔ stack during it can blow the 10 s scene-update watchdog.
-    @State private var measuredNarrowPortrait = false
+    /// Billie Chat X: a phone in portrait gets the phone layout (a foldable unfolded reports a regular width there).
+    /// Applied only while active: swapping split ↔ stack during the app switcher snapshot can blow the
+    /// 10 s scene-update watchdog.
+    @State private var isPhonePortrait = BilliePhoneOrientation.shared.isPortrait
     @Environment(\.scenePhase) private var scenePhase
     @State private var railBackgroundColor: Color = .compound.bgCanvasDefault
     
     var body: some View {
         tabView
-            .environment(\.tabViewHorizontalSizeClass, isNarrowPortrait ? .compact : horizontalSizeClass)
-            // Measured on a background that ignores safe areas, so the keyboard (which shortens the content) can't flip it.
-            .background {
-                Color.clear
-                    .ignoresSafeArea()
-                    .onGeometryChange(for: Bool.self) { proxy in
-                        proxy.size.height > proxy.size.width && proxy.size.width < 700
-                    } action: { isNarrow in
-                        measuredNarrowPortrait = isNarrow
-                        if scenePhase == .active, isNarrowPortrait != isNarrow { isNarrowPortrait = isNarrow }
-                    }
+            .environment(\.tabViewHorizontalSizeClass, isPhonePortrait ? .compact : horizontalSizeClass)
+            .environment(\.horizontalSizeClass, isPhonePortrait ? .compact : horizontalSizeClass)
+            .onChange(of: BilliePhoneOrientation.shared.isPortrait) { _, isPortrait in
+                if scenePhase == .active, isPhonePortrait != isPortrait { isPhonePortrait = isPortrait }
             }
             .onChange(of: scenePhase) { _, phase in
-                if phase == .active, isNarrowPortrait != measuredNarrowPortrait { isNarrowPortrait = measuredNarrowPortrait }
+                let isPortrait = BilliePhoneOrientation.shared.isPortrait
+                if phase == .active, isPhonePortrait != isPortrait { isPhonePortrait = isPortrait }
             }
             .sheet(item: $navigationTabCoordinator.sheetModule) { module in
                 module.coordinator?.toPresentable()

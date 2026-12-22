@@ -88,25 +88,15 @@ class WindowManager: SecureWindowManagerProtocol {
         delegate?.windowManagerDidConfigureWindows(self)
     }
     
-    /// Billie Chat X: a phone wide enough to report a regular width in portrait (e.g. a foldable
-    /// unfolded) gets the compact layout there, so the chat list and the chat are separate screens.
-    /// Landscape keeps the side-by-side split.
+    /// Billie Chat X: tracks whether the phone is held in portrait, from the interface orientation only
+    /// (the keyboard and window size changes don't affect it). Read by `NavigationTabCoordinatorView`.
     private func observePortraitLayout(on scene: UIWindowScene) {
+        // Builds 16–25 overrode the scene's size class; clear it in case it's still set.
+        scene.traitOverrides.remove(UITraitHorizontalSizeClass.self)
         guard UIDevice.current.userInterfaceIdiom == .phone else { return }
-        applyPortraitLayout(on: scene)
-        geometryObservation = scene.observe(\.effectiveGeometry, options: [.new]) { [weak self] scene, _ in
-            DispatchQueue.main.async { self?.applyPortraitLayout(on: scene) }
-        }
-    }
-    
-    private func applyPortraitLayout(on scene: UIWindowScene) {
-        let size = scene.coordinateSpace.bounds.size
-        let isPortrait = size.height > size.width
-        let isOverridden = scene.traitOverrides.contains(UITraitHorizontalSizeClass.self)
-        if isPortrait, !isOverridden {
-            scene.traitOverrides.horizontalSizeClass = .compact
-        } else if !isPortrait, isOverridden {
-            scene.traitOverrides.remove(UITraitHorizontalSizeClass.self)
+        BilliePhoneOrientation.shared.update(from: scene)
+        geometryObservation = scene.observe(\.effectiveGeometry, options: [.new]) { scene, _ in
+            DispatchQueue.main.async { BilliePhoneOrientation.shared.update(from: scene) }
         }
     }
     
@@ -273,5 +263,17 @@ private extension UIWindowScene {
             self.sizeRestrictions?.minimumSize = sizeRestrictions.minimumSize
             self.sizeRestrictions?.maximumSize = sizeRestrictions.maximumSize
         }
+    }
+}
+
+/// Billie Chat X: whether a phone is in portrait, so a foldable unfolded gets the normal phone layout there.
+@Observable
+final class BilliePhoneOrientation {
+    static let shared = BilliePhoneOrientation()
+    private(set) var isPortrait = false
+    
+    func update(from scene: UIWindowScene) {
+        let isPortrait = scene.effectiveGeometry.interfaceOrientation.isPortrait
+        if self.isPortrait != isPortrait { self.isPortrait = isPortrait }
     }
 }

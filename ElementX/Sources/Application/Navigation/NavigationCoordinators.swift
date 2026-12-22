@@ -344,14 +344,13 @@ final class BillieSidebar {
 
 /// The button that hides the chat list, at the leading edge of the detail column's header.
 /// While the list is hidden the system shows its own button in that spot, so this one steps aside.
+/// Billie Chat X: hides or shows the chat list beside the detail column.
 struct BillieSidebarToggleButton: View {
     var body: some View {
-        if !BillieSidebar.shared.isHidden {
-            Button { BillieSidebar.shared.isHidden = true } label: {
-                CompoundIcon(\.sidebar)
-            }
-            .accessibilityLabel("Hide chat list")
+        Button { BillieSidebar.shared.isHidden.toggle() } label: {
+            CompoundIcon(\.sidebar)
         }
+        .accessibilityLabel(BillieSidebar.shared.isHidden ? "Show chat list" : "Hide chat list")
     }
 }
 
@@ -431,6 +430,7 @@ private struct NavigationSplitCoordinatorView: View {
                 }
             }
             .environment(\.billieShowsSidebarToggle, true)
+            .toolbar(removing: .sidebarToggle) // Ours shows in both states.
         }
         .onAppear { navigationSplitCoordinator.columnVisibility = BillieSidebar.shared.isHidden ? .detailOnly : .all }
         .onChange(of: BillieSidebar.shared.isHidden) { _, isHidden in
@@ -438,7 +438,7 @@ private struct NavigationSplitCoordinatorView: View {
             guard navigationSplitCoordinator.columnVisibility != visibility else { return }
             withAnimation(.elementDefault) { navigationSplitCoordinator.columnVisibility = visibility }
         }
-        // The system's own button (shown while the list is hidden) changes the visibility directly.
+        // Swipes and the system can still change the visibility directly.
         .onChange(of: navigationSplitCoordinator.columnVisibility) { _, visibility in
             let isHidden = visibility == .detailOnly
             if BillieSidebar.shared.isHidden != isHidden { BillieSidebar.shared.isHidden = isHidden }

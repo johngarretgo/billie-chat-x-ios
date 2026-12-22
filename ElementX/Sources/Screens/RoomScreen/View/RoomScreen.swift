@@ -145,6 +145,7 @@ struct RoomScreen: View {
             .navigationTitle(L10n.screenRoomTitle) // Hidden but used for back button text.
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { toolbar }
+            .toolbar(removing: .sidebarToggle) // Billie Chat X: BillieSidebarToggleButton shows in both states.
             .toolbarBackground(.visible, for: .navigationBar) // Fix the toolbar's background.
             .overlay { loadingIndicator }
             .alert(item: $context.alertInfo)
@@ -316,7 +317,7 @@ struct RoomScreen: View {
     
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
-        if showsSidebarToggle, !BillieSidebar.shared.isHidden {
+        if showsSidebarToggle {
             ToolbarItem(placement: .topBarLeading) {
                 BillieSidebarToggleButton()
             }
