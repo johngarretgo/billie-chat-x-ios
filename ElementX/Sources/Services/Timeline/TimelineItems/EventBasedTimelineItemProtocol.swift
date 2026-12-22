@@ -6,6 +6,7 @@
 // Please see LICENSE files in the repository root for full details.
 //
 
+import Compound
 import Foundation
 import UIKit
 
@@ -78,7 +79,7 @@ nonisolated extension EventBasedTimelineItemProtocol {
     /// Sized using the same dynamic-type-aware font as the rendered timestamp.
     var trailingReservedSize: CGSize {
         let textStyle: UIFont.TextStyle = .caption1 // matches compound.bodyXS
-        let font = UIFont.preferredFont(forTextStyle: textStyle)
+        let font = UIFont.compoundScaled(forTextStyle: textStyle)
         let textSize = (localizedSendInfo as NSString).size(withAttributes: [.font: font])
         var width = textSize.width
         var height = textSize.height

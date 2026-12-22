@@ -16,22 +16,52 @@ public extension Font {
 /// A manual mapping of the Compound font styles to iOS styles. This will be
 /// generated directly from the style dictionary in the future.
 public struct CompoundFonts {
-    public let bodyXS = Font.caption
-    public let bodyXSSemibold = Font.caption.weight(.semibold)
-    public let bodySM = Font.footnote
-    public let bodySMSemibold = Font.footnote.weight(.semibold)
-    public let bodyMD = Font.subheadline
-    public let bodyMDSemibold = Font.subheadline.weight(.semibold)
-    public let bodyLG = Font.body
-    public let bodyLGSemibold = Font.body.weight(.semibold)
-    public let headingSM = Font.title3
-    public let headingSMSemibold = Font.title3.weight(.semibold)
-    public let headingMD = Font.title2
-    public let headingMDBold = Font.title2.bold()
-    public let headingLG = Font.title
-    public let headingLGBold = Font.title.bold()
-    public let headingXL = Font.largeTitle
-    public let headingXLBold = Font.largeTitle.bold()
+    public var bodyXS: Font { .compoundScaled(.caption1) }
+    public var bodyXSSemibold: Font { .compoundScaled(.caption1).weight(.semibold) }
+    public var bodySM: Font { .compoundScaled(.footnote) }
+    public var bodySMSemibold: Font { .compoundScaled(.footnote).weight(.semibold) }
+    public var bodyMD: Font { .compoundScaled(.subheadline) }
+    public var bodyMDSemibold: Font { .compoundScaled(.subheadline).weight(.semibold) }
+    public var bodyLG: Font { .compoundScaled(.body) }
+    public var bodyLGSemibold: Font { .compoundScaled(.body).weight(.semibold) }
+    public var headingSM: Font { .compoundScaled(.title3) }
+    public var headingSMSemibold: Font { .compoundScaled(.title3).weight(.semibold) }
+    public var headingMD: Font { .compoundScaled(.title2) }
+    public var headingMDBold: Font { .compoundScaled(.title2).bold() }
+    public var headingLG: Font { .compoundScaled(.title1) }
+    public var headingLGBold: Font { .compoundScaled(.title1).bold() }
+    public var headingXL: Font { .compoundScaled(.largeTitle) }
+    public var headingXLBold: Font { .compoundScaled(.largeTitle).bold() }
+}
+
+/// Billie Chat X: the app-wide text size, a percentage of the iPhone's own size, read once at launch.
+public nonisolated enum CompoundTextScale {
+    public static let userDefaultsKey = "billie.textSizePercent"
+    public static let percentages = [90, 95, 100, 105, 110]
+    public static let defaultPercentage = 95
+    
+    public static let factor: CGFloat = CGFloat(storedPercentage) / 100
+    
+    public static var storedPercentage: Int {
+        let stored = UserDefaults.standard.integer(forKey: userDefaultsKey)
+        return percentages.contains(stored) ? stored : defaultPercentage
+    }
+}
+
+public extension Font {
+    /// The system text style scaled by the Billie Chat X text size.
+    nonisolated static func compoundScaled(_ style: UIFont.TextStyle) -> Font {
+        guard CompoundTextScale.factor != 1 else { return Font(UIFont.preferredFont(forTextStyle: style)) }
+        return Font(UIFont.compoundScaled(forTextStyle: style))
+    }
+}
+
+public extension UIFont {
+    /// The preferred font for a text style, scaled by the Billie Chat X text size.
+    nonisolated static func compoundScaled(forTextStyle style: UIFont.TextStyle) -> UIFont {
+        let font = UIFont.preferredFont(forTextStyle: style)
+        return CompoundTextScale.factor == 1 ? font : font.withSize((font.pointSize * CompoundTextScale.factor).rounded())
+    }
 }
 
 public extension Font.TextStyle {

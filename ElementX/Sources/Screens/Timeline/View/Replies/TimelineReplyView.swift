@@ -31,13 +31,13 @@ struct TimelineReplyView: View {
                 .roundedContainer(padding: 4,
                                   maxWidth: maxWidth,
                                   backgroundColor: .compound.bgCanvasDefault,
-                                  borderColor: .compound.separatorPrimary)
+                                  borderColor: .compound.borderInteractivePrimary)
         } scanningContent: {
             LoadingReplyView()
                 .roundedContainer(padding: 4,
                                   maxWidth: maxWidth,
                                   backgroundColor: .compound.bgCanvasDefault,
-                                  borderColor: .compound.separatorPrimary)
+                                  borderColor: .compound.borderInteractivePrimary)
         } unsafeContent: { failure in
             ContentScanningFailureView(failure: failure)
                 .roundedContainer(padding: 8,
@@ -293,7 +293,7 @@ private extension View {
             .background {
                 ZStack {
                     backgroundShape.fill(backgroundColor)
-                    backgroundShape.stroke(borderColor)
+                    backgroundShape.stroke(borderColor, lineWidth: 1.5)
                 }
             }
     }

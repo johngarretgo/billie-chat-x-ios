@@ -35,7 +35,7 @@ struct MessageComposerTextField: View {
     private var placeholderView: some View {
         if text.string.isEmpty {
             Text(placeholder)
-                .font(Font(UIFont.preferredFont(forTextStyle: .body)))
+                .font(Font(UIFont.compoundScaled(forTextStyle: .body)))
                 .foregroundColor(.compound.textSecondary)
                 .accessibilityHidden(true)
         }
@@ -62,7 +62,7 @@ private struct UITextViewWrapper: UIViewRepresentable {
     let keyHandler: GenericKeyHandler
     let pasteHandler: PasteHandler
     
-    private let font = UIFont.preferredFont(forTextStyle: .body)
+    private let font = UIFont.compoundScaled(forTextStyle: .body)
     
     func makeUIView(context: UIViewRepresentableContext<UITextViewWrapper>) -> UITextView {
         // Need to use TextKit 1 for mentions
@@ -358,7 +358,7 @@ struct MessageComposerTextField_Previews: PreviewProvider, TestablePreview {
         @State var text: NSAttributedString
         
         init(text: String) {
-            self.text = .init(string: text, attributes: [.font: UIFont.preferredFont(forTextStyle: .body),
+            self.text = .init(string: text, attributes: [.font: UIFont.compoundScaled(forTextStyle: .body),
                                                          .foregroundColor: UIColor.compound.textPrimary])
         }
         

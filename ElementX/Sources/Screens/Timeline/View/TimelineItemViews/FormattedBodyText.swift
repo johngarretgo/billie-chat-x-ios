@@ -17,7 +17,7 @@ struct FormattedBodyText: View {
     private let defaultAttributesContainer: AttributeContainer = {
         var container = AttributeContainer()
         // Equivalent to compound's bodyLG
-        container.font = UIFont.preferredFont(forTextStyle: .body)
+        container.font = UIFont.compoundScaled(forTextStyle: .body)
         container.foregroundColor = UIColor.compound.textPrimary
         return container
     }()
@@ -160,7 +160,7 @@ struct FormattedBodyText: View {
             // Set directly in the constructor to avoid `Conformance to 'Sendable'` warnings
             var container = AttributeContainer([.paragraphStyle: NSParagraphStyle.default])
             // Sadly setting SwiftUI fonts do not work so we would need UIFont equivalents for compound, this one is bodyMD
-            container.font = UIFont.preferredFont(forTextStyle: .subheadline)
+            container.font = UIFont.compoundScaled(forTextStyle: .subheadline)
             container.foregroundColor = UIColor.compound.textSecondary
             
             return container

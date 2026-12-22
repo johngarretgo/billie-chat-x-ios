@@ -40,7 +40,6 @@ class WindowManager: SecureWindowManagerProtocol {
     
     /// Watches the main scene's size so a phone in portrait always gets the one-screen-at-a-time layout.
     private var geometryObservation: NSKeyValueObservation?
-    private var textSizeObserver: NSObjectProtocol?
     
     private var coordinators: [SecondaryWindowType: (coordinator: CoordinatorProtocol, flowCoordinator: FlowCoordinatorProtocol?)] = [:]
     
@@ -85,11 +84,6 @@ class WindowManager: SecureWindowManagerProtocol {
         
         observePortraitLayout(on: scene)
         BillieAppearance.applyTextSize(to: scene)
-        textSizeObserver = NotificationCenter.default.addObserver(forName: BillieAppearance.didChangeTextSize, object: nil, queue: .main) { [weak scene] _ in
-            MainActor.assumeIsolated {
-                if let scene { BillieAppearance.applyTextSize(to: scene) }
-            }
-        }
         
         delegate?.windowManagerDidConfigureWindows(self)
     }

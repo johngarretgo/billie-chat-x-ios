@@ -7,6 +7,7 @@
 //
 
 import MatrixRustSDK
+import Compound
 import SwiftUI
 
 final class MessageTextView: UITextView, TextAttachmentViewProviderDelegate, UIGestureRecognizerDelegate, NSLayoutManagerDelegate {
@@ -308,14 +309,14 @@ struct MessageText: UIViewRepresentable {
 struct MessageText_Previews: PreviewProvider, TestablePreview {
     private static let defaultFontContainer: AttributeContainer = {
         var container = AttributeContainer()
-        container.font = UIFont.preferredFont(forTextStyle: .body)
+        container.font = UIFont.compoundScaled(forTextStyle: .body)
         return container
     }()
     
     private static let attributedString = AttributedString("Hello World! Hello world! Hello world! Hello world! Hello World! Hellooooooooooooooooooooooo Woooooooooooooooooooooorld", attributes: defaultFontContainer)
     
     private static let attributedStringWithAttachment: AttributedString = {
-        let testData = PillTextAttachmentData(type: .user(userID: "@alice:example.com"), font: .preferredFont(forTextStyle: .body))
+        let testData = PillTextAttachmentData(type: .user(userID: "@alice:example.com"), font: .compoundScaled(forTextStyle: .body))
         guard let attachment = PillTextAttachment(attachmentData: testData) else {
             return AttributedString()
         }

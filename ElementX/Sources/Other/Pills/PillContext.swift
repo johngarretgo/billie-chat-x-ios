@@ -7,6 +7,7 @@
 //
 
 import Combine
+import Compound
 import SwiftUI
 
 final class PillContext: ObservableObject {
@@ -22,7 +23,7 @@ final class PillContext: ObservableObject {
     
     /// Creates a context without a data source, showing the pill's raw identifiers.
     init(type: PillType, textStyle: UIFont.TextStyle = .body) {
-        data = PillTextAttachmentData(type: type, font: .preferredFont(forTextStyle: textStyle))
+        data = PillTextAttachmentData(type: type, font: .compoundScaled(forTextStyle: textStyle))
         viewState = switch type {
         case .user(let userID):
             .mention(isOwnMention: false, displayText: userID, statusEmoji: nil)
@@ -39,7 +40,7 @@ final class PillContext: ObservableObject {
 extension PillContext {
     static func mock(viewState: PillViewState, delay: Duration? = nil) -> PillContext {
         // This is just for previews so the internal data doesn't really matter
-        let viewModel = PillContext(timelineContext: TimelineViewModel.mock.context, data: PillTextAttachmentData(type: .allUsers, font: .preferredFont(forTextStyle: .body)))
+        let viewModel = PillContext(timelineContext: TimelineViewModel.mock.context, data: PillTextAttachmentData(type: .allUsers, font: .compoundScaled(forTextStyle: .body)))
         if let delay {
             viewModel.viewState = .mention(isOwnMention: false, displayText: "placeholder", statusEmoji: nil)
             Task {

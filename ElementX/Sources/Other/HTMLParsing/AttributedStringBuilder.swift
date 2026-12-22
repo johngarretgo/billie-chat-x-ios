@@ -167,7 +167,7 @@ nonisolated struct AttributedStringBuilder: AttributedStringBuilderProtocol {
             var content = NSMutableAttributedString()
             var childIndex = 1
             
-            let fontPointSize = UIFont.preferredFont(forTextStyle: .body).pointSize
+            let fontPointSize = UIFont.compoundScaled(forTextStyle: .body).pointSize
             
             switch tag {
             case "h1", "h2", "h3", "h4", "h5", "h6":
@@ -522,7 +522,7 @@ nonisolated struct AttributedStringBuilder: AttributedStringBuilderProtocol {
             guard rendersEmoticonsAsImages else { return }
             
             let attributes = attributedString.attributes(at: range.location, effectiveRange: nil)
-            let font = attributes[.font] as? UIFont ?? .preferredFont(forTextStyle: .body)
+            let font = attributes[.font] as? UIFont ?? .compoundScaled(forTextStyle: .body)
             let fallbackText = attributedString.attributedSubstring(from: range).string
             let emoticonString = NSMutableAttributedString(attachment: EmoticonTextAttachment(url: emoticon.url, fallbackText: fallbackText, font: font))
             emoticonString.addAttributes(attributes, range: NSRange(location: 0, length: emoticonString.length))

@@ -6,6 +6,7 @@
 // Please see LICENSE files in the repository root for full details.
 //
 
+import Compound
 import Foundation
 import UIKit
 
@@ -156,7 +157,7 @@ nonisolated struct MentionBuilder: MentionBuilderProtocol {
     
     private func getAttributesToRestore(for attributedString: NSMutableAttributedString, in range: NSRange) -> AttributesToRestore {
         let attributes = attributedString.attributes(at: 0, longestEffectiveRange: nil, in: range)
-        let font = attributes[.font] as? UIFont ?? .preferredFont(forTextStyle: .body)
+        let font = attributes[.font] as? UIFont ?? .compoundScaled(forTextStyle: .body)
         let blockquote = attributes[.MatrixBlockquote] as? Bool
         let foregroundColor = attributes[.foregroundColor] as? UIColor ?? .compound.textPrimary
         
