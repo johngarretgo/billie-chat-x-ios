@@ -200,6 +200,10 @@ class TimelineTableViewController: UIViewController {
         tableView.separatorStyle = .none
         tableView.allowsSelection = false
         tableView.keyboardDismissMode = .onDrag
+        // Billie Chat X: a tap on the messages also closes the keyboard; taps still reach the messages.
+        let dismissKeyboardTap = UITapGestureRecognizer(target: self, action: #selector(billieDismissKeyboardOnTap))
+        dismissKeyboardTap.cancelsTouchesInView = false
+        tableView.addGestureRecognizer(dismissKeyboardTap)
         tableView.backgroundColor = .compound.bgCanvasDefault
         
         // The tableview is flipped to display the newest items at the bottom.
@@ -547,6 +551,10 @@ extension TimelineTableViewController: UITableViewDelegate {
     func scrollViewShouldScrollToTop(_ scrollView: UIScrollView) -> Bool {
         scrollToOldestItem(animated: true)
         return false
+    }
+    
+    @objc private func billieDismissKeyboardOnTap() {
+        view.window?.endEditing(true)
     }
     
     func scrollViewWillBeginDragging(_ scrollView: UIScrollView) {

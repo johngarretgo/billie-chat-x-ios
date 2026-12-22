@@ -36,6 +36,7 @@ import SwiftUI
     
     fileprivate var detailModule: NavigationModule? {
         didSet {
+            billieDismissKeyboard()
             if let oldValue {
                 logPresentationChange("Remove detail", oldValue)
                 oldValue.tearDown()
@@ -377,15 +378,22 @@ private struct BillieHideSystemSidebarButton: UIViewControllerRepresentable {
         }
         
         func hideButton() {
-            var current = parent
-            while let controller = current {
-                if let splitViewController = controller as? UISplitViewController {
-                    if splitViewController.displayModeButtonVisibility != .never {
-                        splitViewController.displayModeButtonVisibility = .never
-                    }
-                    return
+            hideButtonInWindow()
+            // SwiftUI may reconfigure a split view after this update (tab switch, rotation); check again after it.
+            DispatchQueue.main.async { [weak self] in self?.hideButtonInWindow() }
+        }
+        
+        /// Every split view in the window: each tab has its own, and one can be rebuilt on rotation.
+        private func hideButtonInWindow() {
+            guard let root = view.window?.rootViewController ?? parent else { return }
+            var pending = [root]
+            while let controller = pending.popLast() {
+                if let splitViewController = controller as? UISplitViewController,
+                   splitViewController.displayModeButtonVisibility != .never {
+                    splitViewController.displayModeButtonVisibility = .never
                 }
-                current = controller.parent
+                pending.append(contentsOf: controller.children)
+                if let presented = controller.presentedViewController { pending.append(presented) }
             }
         }
     }
@@ -439,6 +447,17 @@ private struct NavigationSplitCoordinatorView: View {
         }
     }
     
+    private func applySidebarHidden(animated: Bool) {
+        guard scenePhase == .active else { return }
+        let visibility: NavigationSplitViewVisibility = BillieSidebar.shared.isHidden ? .detailOnly : .all
+        guard navigationSplitCoordinator.columnVisibility != visibility else { return }
+        if animated {
+            withAnimation(.elementDefault) { navigationSplitCoordinator.columnVisibility = visibility }
+        } else {
+            navigationSplitCoordinator.columnVisibility = visibility
+        }
+    }
+    
     /// The NavigationSplitView that will be used in non-compact layouts
     var navigationSplitView: some View {
         NavigationSplitView(columnVisibility: $navigationSplitCoordinator.columnVisibility) {
@@ -469,14 +488,14 @@ private struct NavigationSplitCoordinatorView: View {
             .environment(\.billieShowsSidebarToggle, true)
             .toolbar(removing: .sidebarToggle) // Ours shows in both states.
         }
-        .onAppear { navigationSplitCoordinator.columnVisibility = BillieSidebar.shared.isHidden ? .detailOnly : .all }
-        .onChange(of: BillieSidebar.shared.isHidden) { _, isHidden in
-            let visibility: NavigationSplitViewVisibility = isHidden ? .detailOnly : .all
-            guard navigationSplitCoordinator.columnVisibility != visibility else { return }
-            withAnimation(.elementDefault) { navigationSplitCoordinator.columnVisibility = visibility }
-        }
+        // Billie Chat X: synced only while active. In the background the app switcher snapshot changes the
+        // visibility, the restore above puts it back, and syncing then ping-pongs past the 10 s watchdog.
+        .onAppear { applySidebarHidden(animated: false) }
+        .onChange(of: scenePhase) { applySidebarHidden(animated: false) }
+        .onChange(of: BillieSidebar.shared.isHidden) { applySidebarHidden(animated: true) }
         // Swipes and the system can still change the visibility directly.
         .onChange(of: navigationSplitCoordinator.columnVisibility) { _, visibility in
+            guard scenePhase == .active else { return }
             let isHidden = visibility == .detailOnly
             if BillieSidebar.shared.isHidden != isHidden { BillieSidebar.shared.isHidden = isHidden }
         }
@@ -511,6 +530,7 @@ struct NavigationSidebarDivider: View {
     
     fileprivate var rootModule: NavigationModule? {
         didSet {
+            billieDismissKeyboard()
             if let oldValue {
                 logPresentationChange("Remove root", oldValue)
                 oldValue.tearDown()
@@ -581,6 +601,7 @@ struct NavigationSidebarDivider: View {
     
     fileprivate var stackModules = [NavigationModule]() {
         didSet {
+            billieDismissKeyboard()
             let diffs = stackModules.difference(from: oldValue)
             diffs.forEach { change in
                 switch change {
@@ -811,4 +832,11 @@ private struct NavigationStackCoordinatorView: View {
                 .id(module.id)
         }
     }
+}
+
+/// Billie Chat X: closes the keyboard before another screen appears. A screen that appears while the keyboard
+/// is still up keeps the keyboard's space at the bottom after it hides.
+@MainActor
+func billieDismissKeyboard() {
+    UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
 }
