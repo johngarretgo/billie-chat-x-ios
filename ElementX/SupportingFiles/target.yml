@@ -128,6 +128,11 @@ targets:
         com.apple.security.application-groups:
         - $(APP_GROUP_IDENTIFIER)
         com.apple.security.network.client: true
+        # Billie Chat X for Mac: sandboxed camera / microphone (calls, voice messages, photos)
+        # and files picked in Open/Save panels. iOS ignores these.
+        com.apple.security.device.camera: true
+        com.apple.security.device.audio-input: true
+        com.apple.security.files.user-selected.read-write: true
         keychain-access-groups:
         - $(KEYCHAIN_ACCESS_GROUP_IDENTIFIER)
 

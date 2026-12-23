@@ -65,6 +65,9 @@ targets:
     entitlements:
       path: ShareExtension.entitlements
       properties:
+        # Billie Chat X for Mac: extensions must be sandboxed on macOS. iOS ignores these.
+        com.apple.security.app-sandbox: true
+        com.apple.security.network.client: true
         com.apple.security.application-groups:
         - $(APP_GROUP_IDENTIFIER)
         keychain-access-groups:

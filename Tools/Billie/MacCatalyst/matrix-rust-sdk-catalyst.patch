@@ -1,0 +1,47 @@
+diff --git a/xtask/src/swift.rs b/xtask/src/swift.rs
+index c5982de0c..1890640ec 100644
+--- a/xtask/src/swift.rs
++++ b/xtask/src/swift.rs
+@@ -145,6 +145,7 @@ enum TargetStatus {
+ #[derive(Hash, PartialEq, Eq, Clone)]
+ enum Platform {
+     Macos,
++    MacCatalyst,
+     Ios,
+     IosSimulator,
+     Watchos,
+@@ -158,6 +159,7 @@ impl Platform {
+     fn as_str(&self) -> &str {
+         match self {
+             Platform::Macos => "macOS",
++            Platform::MacCatalyst => "Mac Catalyst",
+             Platform::Ios => "iOS",
+             Platform::IosSimulator => "iOS Simulator",
+             Platform::Watchos => "watchOS",
+@@ -172,6 +174,7 @@ impl Platform {
+     fn lib_folder_name(&self) -> &str {
+         match self {
+             Platform::Macos => "macos",
++            Platform::MacCatalyst => "ios-maccatalyst",
+             Platform::Ios => "ios",
+             Platform::IosSimulator => "ios-simulator",
+             Platform::Watchos => "watchos",
+@@ -220,6 +223,18 @@ const PRIVATE_SYMBOL_PATTERNS: &[&str] = &["_sqlite3_*"];
+ 
+ /// The list of targets supported by the SDK.
+ const TARGETS: &[Target] = &[
++    Target {
++        triple: "aarch64-apple-ios-macabi",
++        platform: Platform::MacCatalyst,
++        status: TargetStatus::TopTier,
++        description: "Mac Catalyst (Apple Silicon)",
++    },
++    Target {
++        triple: "x86_64-apple-ios-macabi",
++        platform: Platform::MacCatalyst,
++        status: TargetStatus::TopTier,
++        description: "Mac Catalyst (Intel)",
++    },
+     Target {
+         triple: "aarch64-apple-ios",
+         platform: Platform::Ios,
