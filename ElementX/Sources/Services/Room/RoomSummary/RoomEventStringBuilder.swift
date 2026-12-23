@@ -81,7 +81,8 @@ nonisolated struct RoomEventStringBuilder {
                                           memberIsYou: isOutgoing)
                 .map(AttributedString.init)
         case .callInvite:
-            return prefix(L10n.commonUnsupportedCall, with: displayName, isOutgoing: isOutgoing)
+            // Billie Chat X: 1:1 calls are supported (BillieDirectCalls), so the preview just says "Call".
+            return prefix("Call", with: displayName, isOutgoing: isOutgoing)
         case .rtcNotification:
             return prefix(L10n.commonCallStarted, with: displayName, isOutgoing: isOutgoing)
         }

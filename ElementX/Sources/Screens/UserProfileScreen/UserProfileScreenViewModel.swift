@@ -169,7 +169,9 @@ class UserProfileScreenViewModel: UserProfileScreenViewModelType, UserProfileScr
             showErrorIndicator()
             return
         }
-        userSession.elementCallService.requestCall(roomProxy: roomProxy, isVoiceCall: isVoiceCall)
+        // Billie Chat X: 1:1 calls are Billie's own (classic Matrix calls), not Element Call.
+        _ = roomProxy
+        await BillieDirectCalls.shared.startCall(roomID: roomID, isVideo: !isVoiceCall)
     }
     
     // MARK: User Indicators

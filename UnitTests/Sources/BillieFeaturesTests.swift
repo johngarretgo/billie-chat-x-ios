@@ -187,6 +187,21 @@ struct BillieFeaturesTests {
     }
     
     @Test
+    func callCameraStateIsShared() {
+        // Turning the camera on mid-call must reach matrix-js-sdk, or Billie Chat keeps the video hidden.
+        let negotiate = BillieCallSignaling.negotiate(callID: "c1", partyID: "p1", type: "offer", sdp: "x", isCameraOn: true)
+        #expect(BillieCallSignaling.peerVideoMuted(in: negotiate) == false)
+        let changed = BillieCallSignaling.metadataChanged(callID: "c1", partyID: "p1", isCameraOn: false)
+        #expect(BillieCallSignaling.peerVideoMuted(in: changed) == true)
+        #expect(BillieCallSignaling.parse(type: "m.call.sdp_stream_metadata_changed", content: changed) == .metadataChanged(callID: "c1", partyID: "p1"))
+        // As matrix-js-sdk sends it: its own stream id, the camera off in a voice call.
+        let fromWeb: [String: Any] = ["call_id": "c1", "party_id": "web",
+                                      "org.matrix.msc3077.sdp_stream_metadata": ["abc": ["purpose": "m.usermedia", "audio_muted": false, "video_muted": true]]]
+        #expect(BillieCallSignaling.peerVideoMuted(in: fromWeb) == true)
+        #expect(BillieCallSignaling.peerVideoMuted(in: ["call_id": "c1"]) == nil)
+    }
+    
+    @Test
     func voiceOffersAreNotVideo() {
         #expect(!BillieCallSignaling.sdpHasVideo("v=0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\n"))
         #expect(!BillieCallSignaling.sdpHasVideo("m=audio 9 RTP 111\r\nm=video 0 RTP 96\r\n"))

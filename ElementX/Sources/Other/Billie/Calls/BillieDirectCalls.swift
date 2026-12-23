@@ -36,6 +36,8 @@ final class BillieDirectCalls {
         var isMuted = false
         var isCameraOn: Bool
         var isSpeakerOn: Bool
+        /// False while the other side says its camera is off (its last video frame would otherwise stay frozen on screen).
+        var isPeerCameraOn = true
     }
 
     static let shared = BillieDirectCalls()
@@ -161,6 +163,10 @@ final class BillieDirectCalls {
         session?.setCameraEnabled(call.isCameraOn)
         if call.isCameraOn { call.isVideo = true }
         self.call = call
+        if case .connected = call.phase {
+            let content = BillieCallSignaling.metadataChanged(callID: call.callID, partyID: partyID, isCameraOn: call.isCameraOn)
+            Task { await send(.metadataChanged, content, roomID: call.roomID) }
+        }
     }
 
     func switchCamera() {
@@ -198,6 +204,10 @@ final class BillieDirectCalls {
         }
 
         guard var call, call.callID == event.callID, call.roomID == incoming.roomID else { return }
+        if let videoMuted = BillieCallSignaling.peerVideoMuted(in: incoming.content), call.isPeerCameraOn == videoMuted {
+            call.isPeerCameraOn = !videoMuted
+            self.call = call
+        }
         // Once a party is chosen, other devices of the same person are ignored.
         if let peerPartyID = call.peerPartyID, peerPartyID != event.partyID, !(event.partyID.isEmpty) { return }
 
@@ -232,6 +242,8 @@ final class BillieDirectCalls {
             if selectedPartyID != partyID { end("Answered on another device") }
         case .negotiate(_, _, let type, let sdp):
             Task { await handleNegotiate(type: type, sdp: sdp) }
+        case .metadataChanged:
+            break // The camera state was read above.
         case .invite:
             break
         }
@@ -270,7 +282,7 @@ final class BillieDirectCalls {
         do {
             if type == "offer" {
                 let answer = try await session.answer(offer: sdp)
-                await send(.negotiate, BillieCallSignaling.negotiate(callID: call.callID, partyID: partyID, type: "answer", sdp: answer), roomID: call.roomID)
+                await send(.negotiate, BillieCallSignaling.negotiate(callID: call.callID, partyID: partyID, type: "answer", sdp: answer, isCameraOn: call.isCameraOn), roomID: call.roomID)
                 if BillieCallSignaling.sdpHasVideo(sdp), var updated = self.call {
                     updated.isVideo = true
                     self.call = updated
@@ -323,7 +335,7 @@ final class BillieDirectCalls {
             Task {
                 do {
                     let sdp = try await session.makeOffer()
-                    await send(.negotiate, BillieCallSignaling.negotiate(callID: call.callID, partyID: partyID, type: "offer", sdp: sdp), roomID: call.roomID)
+                    await send(.negotiate, BillieCallSignaling.negotiate(callID: call.callID, partyID: partyID, type: "offer", sdp: sdp, isCameraOn: call.isCameraOn), roomID: call.roomID)
                 } catch {
                     isNegotiating = false
                 }

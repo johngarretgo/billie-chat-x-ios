@@ -52,7 +52,7 @@ struct BillieCallScreen: View {
 
     @ViewBuilder
     private func content(_ call: BillieDirectCalls.Call) -> some View {
-        let showsRemoteVideo = call.isVideo && calls.session?.remoteVideoTrack != nil && isConnected(call)
+        let showsRemoteVideo = call.isVideo && call.isPeerCameraOn && calls.session?.remoteVideoTrack != nil && isConnected(call)
         ZStack {
             if showsRemoteVideo, let track = calls.session?.remoteVideoTrack {
                 BillieVideoView(track: track, isMirrored: false)

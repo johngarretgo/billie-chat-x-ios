@@ -23,49 +23,14 @@ struct RoomCallControlsToolbar: ToolbarContent {
             }
         } else {
             if viewState.isDM {
-                if viewState.roomThreadListEnabled {
-                    // If the developer mode room thread list option is enabled there
-                    // is not enough place for 2 calls buttons
-                    ToolbarItem(placement: .primaryAction) {
-                        Menu {
-                            Button {
-                                onCallTap(true)
-                            } label: {
-                                Label(L10n.actionVoiceCall, icon: \.voiceCallSolid)
-                            }
-                            
-                            Button {
-                                onCallTap(false)
-                            } label: {
-                                Label(L10n.actionVideoCall, icon: \.videoCallSolid)
-                            }
-                        } label: {
-                            HStack(spacing: 2) {
-                                CompoundIcon(\.voiceCallSolid)
-                                CompoundIcon(\.chevronDown, size: .xSmall, relativeTo: .compound.bodyLG)
-                            }
-                        }
-                        .accessibilityLabel(L10n.a11yStartCall)
-                        .disabled(!viewState.canJoinCall)
+                // Billie Chat X: one Call button; every call starts as voice and the camera can be turned on during it.
+                ToolbarItem(placement: .primaryAction) {
+                    Button { onCallTap(true) } label: {
+                        CompoundIcon(\.voiceCallSolid)
                     }
-                } else {
-                    ToolbarItem(placement: .primaryAction) {
-                        Button { onCallTap(false) } label: {
-                            CompoundIcon(\.videoCallSolid)
-                        }
-                        .accessibilityLabel(L10n.a11yStartVideoCall)
-                        .accessibilityIdentifier(A11yIdentifiers.roomScreen.startVideoCall)
-                        .disabled(!viewState.canJoinCall)
-                    }
-                    
-                    ToolbarItem(placement: .primaryAction) {
-                        Button { onCallTap(true) } label: {
-                            CompoundIcon(\.voiceCallSolid)
-                        }
-                        .accessibilityLabel(L10n.a11yStartVoiceCall)
-                        .accessibilityIdentifier(A11yIdentifiers.roomScreen.startVoiceCall)
-                        .disabled(!viewState.canJoinCall)
-                    }
+                    .accessibilityLabel(L10n.a11yStartCall)
+                    .accessibilityIdentifier(A11yIdentifiers.roomScreen.startVoiceCall)
+                    .disabled(!viewState.canJoinCall)
                 }
             } else {
                 ToolbarItem(placement: .primaryAction) {

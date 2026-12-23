@@ -20,6 +20,9 @@ nonisolated enum BillieCallSignaling {
         case reject = "m.call.reject"
         case selectAnswer = "m.call.select_answer"
         case negotiate = "m.call.negotiate"
+        /// Camera or microphone turned on/off mid-call (matrix-js-sdk sends the stable name; older ones the prefixed one).
+        case metadataChanged = "m.call.sdp_stream_metadata_changed"
+        case metadataChangedPrefixed = "org.matrix.call.sdp_stream_metadata_changed"
     }
 
     struct Candidate: Equatable {
@@ -37,11 +40,12 @@ nonisolated enum BillieCallSignaling {
         case reject(callID: String, partyID: String)
         case selectAnswer(callID: String, partyID: String, selectedPartyID: String)
         case negotiate(callID: String, partyID: String, type: String, sdp: String)
+        case metadataChanged(callID: String, partyID: String)
 
         var callID: String {
             switch self {
             case .invite(let id, _, _, _, _, _), .answer(let id, _, _), .candidates(let id, _, _), .hangup(let id, _, _),
-                 .reject(let id, _), .selectAnswer(let id, _, _), .negotiate(let id, _, _, _):
+                 .reject(let id, _), .selectAnswer(let id, _, _), .negotiate(let id, _, _, _), .metadataChanged(let id, _):
                 id
             }
         }
@@ -49,7 +53,7 @@ nonisolated enum BillieCallSignaling {
         var partyID: String {
             switch self {
             case .invite(_, let party, _, _, _, _), .answer(_, let party, _), .candidates(_, let party, _), .hangup(_, let party, _),
-                 .reject(_, let party), .selectAnswer(_, let party, _), .negotiate(_, let party, _, _):
+                 .reject(_, let party), .selectAnswer(_, let party, _), .negotiate(_, let party, _, _), .metadataChanged(_, let party):
                 party
             }
         }
@@ -99,8 +103,22 @@ nonisolated enum BillieCallSignaling {
         base(callID, partyID).merging(["selected_party_id": selectedPartyID]) { $1 }
     }
 
-    static func negotiate(callID: String, partyID: String, type: String, sdp: String) -> [String: Any] {
-        base(callID, partyID).merging(["lifetime": inviteLifetime, "description": ["type": type, "sdp": sdp]]) { $1 }
+    /// Carries the camera state too: matrix-js-sdk keeps a stream's video hidden while its metadata says video_muted.
+    static func negotiate(callID: String, partyID: String, type: String, sdp: String, isCameraOn: Bool) -> [String: Any] {
+        base(callID, partyID).merging(["lifetime": inviteLifetime, "description": ["type": type, "sdp": sdp],
+                                       streamMetadataKey: streamMetadata(isVideo: isCameraOn)]) { $1 }
+    }
+
+    /// Tells the other side the camera went on or off without a renegotiation.
+    static func metadataChanged(callID: String, partyID: String, isCameraOn: Bool) -> [String: Any] {
+        base(callID, partyID).merging([streamMetadataKey: streamMetadata(isVideo: isCameraOn)]) { $1 }
+    }
+
+    /// Whether the other side's camera stream is marked video_muted (nil when the event says nothing).
+    static func peerVideoMuted(in content: [String: Any]) -> Bool? {
+        let metadata = (content[streamMetadataKey] ?? content["sdp_stream_metadata"]) as? [String: Any]
+        let usermedia = metadata?.values.compactMap { $0 as? [String: Any] }.first { ($0["purpose"] as? String) == "m.usermedia" }
+        return usermedia?["video_muted"] as? Bool
     }
 
     private static func base(_ callID: String, _ partyID: String) -> [String: Any] {
@@ -142,6 +160,8 @@ nonisolated enum BillieCallSignaling {
             guard let description = content["description"] as? [String: Any],
                   let type = description["type"] as? String, let sdp = description["sdp"] as? String else { return nil }
             return .negotiate(callID: callID, partyID: partyID, type: type, sdp: sdp)
+        case .metadataChanged, .metadataChangedPrefixed:
+            return .metadataChanged(callID: callID, partyID: partyID)
         }
     }
 

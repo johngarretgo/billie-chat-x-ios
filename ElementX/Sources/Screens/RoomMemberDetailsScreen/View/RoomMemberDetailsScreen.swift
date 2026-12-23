@@ -109,14 +109,7 @@ struct RoomMemberDetailsScreen: View {
                 }
                 .accessibilityLabel(L10n.a11yStartVoiceCall)
                 .buttonStyle(FormActionButtonStyle(title: L10n.actionCall))
-                
-                Button {
-                    context.send(viewAction: .startCall(roomID: roomID, isVoiceCall: false))
-                } label: {
-                    CompoundIcon(\.videoCall)
-                }
-                .accessibilityLabel(L10n.a11yStartVideoCall)
-                .buttonStyle(FormActionButtonStyle(title: L10n.commonVideo))
+                // Billie Chat X: no separate Video button; the camera can be turned on during the call.
             }
             
             if let permalink = context.viewState.permalink {

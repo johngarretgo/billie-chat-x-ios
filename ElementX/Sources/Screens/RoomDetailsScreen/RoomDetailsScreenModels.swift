@@ -104,8 +104,7 @@ struct RoomDetailsScreenViewState: BindableState {
     var shortcuts: [RoomDetailsScreenViewShortcut] {
         var shortcuts: [RoomDetailsScreenViewShortcut] = [.mute]
         if isCallingEnabled, isDirect {
-            shortcuts.append(.voiceCall)
-            shortcuts.append(.videoCall)
+            shortcuts.append(.voiceCall) // Billie Chat X: one Call button; video is turned on during the call.
         }
         // The invite flow is different for DMs
         if dmRecipientInfo == nil, canInviteUsers {

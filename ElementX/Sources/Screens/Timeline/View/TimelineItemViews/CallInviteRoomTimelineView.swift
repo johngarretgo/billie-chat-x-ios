@@ -44,12 +44,12 @@ struct CallInviteRoomTimelineView: View {
             if showsCallBack {
                 Button {
                     guard let roomID = context?.viewState.roomID else { return }
-                    Task { await BillieDirectCalls.shared.startCall(roomID: roomID, isVideo: timelineItem.isVideo) }
+                    Task { await BillieDirectCalls.shared.startCall(roomID: roomID, isVideo: false) } // Calls start as voice.
                 } label: {
                     Label {
                         Text("Call back")
                     } icon: {
-                        CompoundIcon(timelineItem.isVideo ? \.videoCallSolid : \.voiceCallSolid, size: .xSmall, relativeTo: .compound.bodyMDSemibold)
+                        CompoundIcon(\.voiceCallSolid, size: .xSmall, relativeTo: .compound.bodyMDSemibold)
                     }
                     .font(.compound.bodyMDSemibold)
                     .foregroundStyle(.compound.textPrimary)
