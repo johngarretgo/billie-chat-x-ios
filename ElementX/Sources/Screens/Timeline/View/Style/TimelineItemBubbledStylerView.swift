@@ -309,10 +309,12 @@ struct TimelineItemBubbledStylerView<Content: View>: View {
     
     var messageBubbleWithActions: some View {
         messageBubble
-            // Billie Chat X: double-tap a message to react with a heart; again to remove it.
+            // Billie Chat X: compact messages have no bubble to tap, so the whole row width takes taps.
+            .billieCompactHitArea(isCompact)
+            // Billie Chat X: double-tap a message to react with a thumbs up; again to remove it.
             .onTapGesture(count: 2) {
                 guard !isMessageSelectionActive, timelineItem.isReactable else { return }
-                context.send(viewAction: .toggleReaction(key: "❤️", itemID: timelineItem.id))
+                context.send(viewAction: .toggleReaction(key: "👍", itemID: timelineItem.id))
             }
             .onTapGesture {
                 // We need a tap gesture before the long press gesture below, otherwise something
@@ -514,6 +516,17 @@ private extension EdgeInsets {
 }
 
 private extension View {
+    /// Billie Chat X: makes a compact message take taps across the full row, not only on its text.
+    @ViewBuilder
+    func billieCompactHitArea(_ isCompact: Bool) -> some View {
+        if isCompact {
+            frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
+        } else {
+            self
+        }
+    }
+    
     /// Billie Chat X: compact messages have no bubble, so they skip its padding-and-clip; the clip cut reply borders at the edge.
     @ViewBuilder
     func billieMessageBackground(isCompactUnclipped: Bool, compactInsets: EdgeInsets,
