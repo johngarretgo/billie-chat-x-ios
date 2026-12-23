@@ -424,18 +424,23 @@ final class BillieDirectCalls {
 
     // MARK: - TURN
 
-    /// The homeserver's TURN relay (`/voip/turnServer`), needed when the two phones can't reach each other directly.
+    /// The TURN relay, needed when the two devices can't reach each other directly: the homeserver's (`/voip/turnServer`)
+    /// when it offers one, else Billie Chat's own relay (login in the git-ignored BillieLocal/billie-turn.json).
     static func iceServers() async -> [LKRTCIceServer] {
-        guard let result = await BillieAccount.shared.clientAPI("GET", "/_matrix/client/v3/voip/turnServer"),
-              result.status == 200,
-              let uris = result.json?["uris"] as? [String], !uris.isEmpty else {
-            MXLog.info("Call: the homeserver offers no TURN relay")
+        if let result = await BillieAccount.shared.clientAPI("GET", "/_matrix/client/v3/voip/turnServer"),
+           result.status == 200,
+           let uris = result.json?["uris"] as? [String], !uris.isEmpty {
+            MXLog.info("Call: the homeserver offers a TURN relay (\(uris.count) addresses)")
+            return [LKRTCIceServer(urlStrings: uris,
+                                   username: result.json?["username"] as? String,
+                                   credential: result.json?["password"] as? String)]
+        }
+        guard let relay = BillieTurnRelay.bundled else {
+            MXLog.info("Call: no TURN relay (none from the homeserver, none bundled)")
             return []
         }
-        MXLog.info("Call: the homeserver offers a TURN relay (\(uris.count) addresses)")
-        return [LKRTCIceServer(urlStrings: uris,
-                               username: result.json?["username"] as? String,
-                               credential: result.json?["password"] as? String)]
+        MXLog.info("Call: using Billie Chat's TURN relay (\(relay.uris.count) addresses)")
+        return [LKRTCIceServer(urlStrings: relay.uris, username: relay.username, credential: relay.password)]
     }
 }
 
@@ -465,4 +470,17 @@ final nonisolated class BillieCallEventListener: RoomMessageLikeEventsListener {
         onEvent(Incoming(roomID: roomID, type: event.eventType.description, sender: event.sender,
                          timestamp: event.timestamp, contentJSON: event.contentJson))
     }
+}
+
+/// Billie Chat's own TURN relay, for homeservers that offer none.
+nonisolated struct BillieTurnRelay: Decodable {
+    let uris: [String]
+    let username: String
+    let password: String
+
+    static let bundled: BillieTurnRelay? = {
+        guard let url = Bundle.main.url(forResource: "billie-turn", withExtension: "json", subdirectory: "BillieLocal"),
+              let data = try? Data(contentsOf: url) else { return nil }
+        return try? JSONDecoder().decode(BillieTurnRelay.self, from: data)
+    }()
 }

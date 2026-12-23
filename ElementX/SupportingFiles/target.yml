@@ -285,6 +285,10 @@ targets:
       type: folder
     - path: ../BillieRoomIcons
       type: folder
+    # Billie Chat X: local secrets (the TURN relay login), git-ignored; builds without it have no relay.
+    - path: ../BillieLocal
+      type: folder
+      optional: true
     - path: ../SupportingFiles
     - path: ../../Tools/Scripts/Templates/SimpleScreenExample/ElementX
     - path: ../../Components/DevelopmentAssets/Media

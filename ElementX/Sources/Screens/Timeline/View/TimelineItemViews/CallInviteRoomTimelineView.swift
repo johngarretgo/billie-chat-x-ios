@@ -89,8 +89,10 @@ struct CallInviteRoomTimelineView: View {
         outcome == .missed
     }
     
+    /// Only on calls the other person made: your own calls get no Call back.
     private var showsCallBack: Bool {
-        switch outcome {
+        guard !timelineItem.isOutgoing else { return false }
+        return switch outcome {
         case .ringing, .ongoing: false
         default: BillieDirectCalls.shared.call == nil
         }

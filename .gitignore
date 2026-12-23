@@ -39,3 +39,6 @@ Components/Secrets/vendor/*
 
 # Local SDK development override
 matrix-rust-components-swift
+
+## Billie Chat X: local secrets (TURN relay login), kept out of the public repo
+ElementX/BillieLocal/
