@@ -84,6 +84,7 @@ targets:
         productionAppName: $(PRODUCTION_APP_NAME)
         isNightlyBuild: $(IS_NIGHTLY_BUILD)
         ITSAppUsesNonExemptEncryption: false
+        LSApplicationCategoryType: public.app-category.business
         NSUserActivityTypes: [
           INSendMessageIntent,
           INStartCallIntent,
