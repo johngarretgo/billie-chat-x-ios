@@ -45,7 +45,7 @@ class NotificationSettingsScreenViewModel: NotificationSettingsScreenViewModelTy
                                                                          selectedAlertTone: userSettings.account.selectedNotificationTone ?? userSettings.account.defaultNotificationTone.publisher.value,
                                                                          availableCustomTones: notificationToneManager.customTones(),
                                                                          // macos lacks default sounds and its sandbox Sounds directory is immutable
-                                                                         customToneSelectionEnabled: !ProcessInfo.processInfo.isiOSAppOnMac))
+                                                                         customToneSelectionEnabled: !ProcessInfo.processInfo.isRunningOnMac))
         
         // Listen for changes to UserSettings.
         userSettings.account.enableNotificationsPublisher

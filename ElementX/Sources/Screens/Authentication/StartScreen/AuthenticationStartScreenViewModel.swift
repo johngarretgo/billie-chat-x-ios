@@ -39,7 +39,7 @@ class AuthenticationStartScreenViewModel: AuthenticationStartScreenViewModelType
         self.userIndicatorController = userIndicatorController
         canReportProblem = appSettings.bundledBugReportRageshakeConfiguration.isEnabled
         
-        let isQRCodeScanningSupported = !ProcessInfo.processInfo.isiOSAppOnMac
+        let isQRCodeScanningSupported = !ProcessInfo.processInfo.isRunningOnMac
         
         let serverNameOrBaseURL: String?
         let showCreateAccountButton: Bool

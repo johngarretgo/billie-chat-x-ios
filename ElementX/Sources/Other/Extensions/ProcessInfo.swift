@@ -86,10 +86,16 @@ nonisolated extension ProcessInfo {
         #endif
     }
     
+    /// Billie Chat X: true for the iPad app on a Mac and for the Mac Catalyst build.
+    /// (`isMacCatalystApp` covers both; `isiOSAppOnMac` is false in a real Mac build.)
+    var isRunningOnMac: Bool {
+        isiOSAppOnMac || isMacCatalystApp
+    }
+    
     var platform: String {
         if #available(iOS 26.1, *), ProcessInfo.processInfo.isiOSAppOnVision {
             "visionOS"
-        } else if ProcessInfo.processInfo.isiOSAppOnMac {
+        } else if ProcessInfo.processInfo.isRunningOnMac {
             "macOS"
         } else {
             "iOS"

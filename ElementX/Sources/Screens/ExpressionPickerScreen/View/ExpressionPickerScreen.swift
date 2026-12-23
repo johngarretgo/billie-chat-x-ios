@@ -120,7 +120,7 @@ struct ExpressionPickerScreen: View {
     
     func sendFirstEmojiOnMac() {
         // No sure-fire way to detect that the submit came from a h/w keyboard on iOS/iPadOS.
-        guard ProcessInfo.processInfo.isiOSAppOnMac else { return }
+        guard ProcessInfo.processInfo.isRunningOnMac else { return }
         
         if !searchString.isBlank, let emoji = context.viewState.categories.first?.emojis.first {
             context.send(viewAction: .emojiTapped(emoji: emoji))

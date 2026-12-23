@@ -224,9 +224,7 @@ targets:
 
     dependencies:
     - target: NSE
-      platformFilter: iOS
     - target: ShareExtension
-      platformFilter: iOS
     - target: MatrixRustSDKMocks
     - package: MatrixRustSDK
       embed: true

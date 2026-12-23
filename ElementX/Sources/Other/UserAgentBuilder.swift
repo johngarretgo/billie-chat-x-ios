@@ -30,7 +30,7 @@ nonisolated enum UserAgentBuilder {
         #if os(iOS)
         let osVersion = ProcessInfo.processInfo.operatingSystemVersion
         let systemVersion = "\(osVersion.majorVersion).\(osVersion.minorVersion).\(osVersion.patchVersion)"
-        return if ProcessInfo.processInfo.isiOSAppOnMac {
+        return if ProcessInfo.processInfo.isRunningOnMac {
             String(format: "%@/%@ (Mac; macOS %@; Scale/%0.2f)",
                    clientName,
                    clientVersion,

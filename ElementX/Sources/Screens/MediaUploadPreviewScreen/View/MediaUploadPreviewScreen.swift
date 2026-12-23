@@ -23,13 +23,13 @@ struct MediaUploadPreviewScreen: View {
     @FocusState private var isComposerFocussed
     
     private var title: String {
-        ProcessInfo.processInfo.isiOSAppOnMac ? context.viewState.title ?? "" : ""
+        ProcessInfo.processInfo.isRunningOnMac ? context.viewState.title ?? "" : ""
     }
     
     /// Matches the dark chrome of the QLPreviewController. Scoped to the sheet rather than
     /// using `preferredColorScheme` which leaks into the whole app if the sheet fails to present.
     private var colorSchemeOverride: ColorScheme? {
-        ProcessInfo.processInfo.isiOSAppOnMac ? nil : .dark
+        ProcessInfo.processInfo.isRunningOnMac ? nil : .dark
     }
     
     var body: some View {
@@ -105,7 +105,7 @@ struct MediaUploadPreviewScreen: View {
     
     @ViewBuilder
     private var mainContent: some View {
-        if ProcessInfo.processInfo.isiOSAppOnMac {
+        if ProcessInfo.processInfo.isRunningOnMac {
             Text(title)
                 .font(.compound.headingMD)
                 .foregroundColor(.compound.textSecondary)
@@ -261,7 +261,7 @@ private struct PreviewView: UIViewControllerRepresentable {
         previewController.dataSource = context.coordinator
         previewController.delegate = context.coordinator
         
-        if ProcessInfo.processInfo.isiOSAppOnMac {
+        if ProcessInfo.processInfo.isRunningOnMac {
             return previewController
         } else {
             return UINavigationController(rootViewController: previewController)

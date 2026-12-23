@@ -253,7 +253,7 @@ private struct InstantlyDismissingWindow: View {
 private extension UIWindowScene {
     func resizeWindowOnMac(to size: CGSize) {
         // Hackity hack 🔨
-        guard ProcessInfo.processInfo.isiOSAppOnMac, let sizeRestrictions else { return }
+        guard ProcessInfo.processInfo.isRunningOnMac, let sizeRestrictions else { return }
         
         self.sizeRestrictions?.minimumSize = size
         self.sizeRestrictions?.maximumSize = size

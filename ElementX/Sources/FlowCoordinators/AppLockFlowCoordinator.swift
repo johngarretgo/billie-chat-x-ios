@@ -158,7 +158,7 @@ class AppLockFlowCoordinator: CoordinatorProtocol {
                 guard appLockService.computeNeedsUnlock(didBecomeActiveAt: .now) else { return .unlocked }
                 return isBiometricUnlockAvailable ? .attemptingBiometricUnlock : .attemptingPINUnlock
             case (.attemptingBiometricUnlock, .didFinishBiometricUnlock(let result)):
-                if ProcessInfo.processInfo.isiOSAppOnMac { // On the Mac the app is already active at this point
+                if ProcessInfo.processInfo.isRunningOnMac { // On the Mac the app is already active at this point
                     return result.toStateMachineState()
                 } else { // On iOS on the other hand it, biometrics keep it non-active
                     return .dismissingBiometricUnlock(result) // Transitional state until the app becomes active again.

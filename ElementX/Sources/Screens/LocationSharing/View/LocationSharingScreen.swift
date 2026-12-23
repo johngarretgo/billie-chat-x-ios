@@ -126,7 +126,7 @@ private extension View {
     /// The Mac hides a sheet's parent sheet while it's presented, taking the close button with it.
     @ViewBuilder
     func locationSheet<Content: View>(@ViewBuilder content: @escaping () -> Content) -> some View {
-        if ProcessInfo.processInfo.isiOSAppOnMac {
+        if ProcessInfo.processInfo.isRunningOnMac {
             safeAreaInset(edge: .bottom, spacing: 0) {
                 content()
                     .fixedSize(horizontal: false, vertical: true)

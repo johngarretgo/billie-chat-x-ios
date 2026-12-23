@@ -57,7 +57,7 @@ class EmojiProvider: EmojiProviderProtocol {
     }
     
     func frequentlyUsedSystemEmojis() -> [String] {
-        guard !ProcessInfo.processInfo.isiOSAppOnMac else {
+        guard !ProcessInfo.processInfo.isRunningOnMac else {
             return []
         }
         
@@ -65,7 +65,7 @@ class EmojiProvider: EmojiProviderProtocol {
     }
     
     func markEmojiAsFrequentlyUsed(_ emoji: String) {
-        guard !ProcessInfo.processInfo.isiOSAppOnMac else {
+        guard !ProcessInfo.processInfo.isRunningOnMac else {
             return
         }
         

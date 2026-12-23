@@ -84,7 +84,7 @@ private struct UITextViewWrapper: UIViewRepresentable {
         
         // AutoCorrection doesn't work properly when running on the Mac
         // https://github.com/element-hq/element-x-ios/issues/1786
-        if ProcessInfo.processInfo.isiOSAppOnMac {
+        if ProcessInfo.processInfo.isRunningOnMac {
             textView.autocorrectionType = .no
         }
         

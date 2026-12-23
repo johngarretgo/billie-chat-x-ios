@@ -347,7 +347,7 @@ struct RoomScreen: View {
     
     @ToolbarContentBuilder
     private var roomActions: some ToolbarContent {
-        if !ProcessInfo.processInfo.isiOSAppOnMac || context.viewState.isNativeCallingEnabled {
+        if !ProcessInfo.processInfo.isRunningOnMac || context.viewState.isNativeCallingEnabled {
             if context.viewState.shouldShowCallButton {
                 RoomCallControlsToolbar(viewState: context.viewState) { isVoiceCall in
                     context.send(viewAction: .displayCall(isVoiceCall: isVoiceCall))

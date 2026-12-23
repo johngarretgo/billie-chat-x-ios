@@ -79,7 +79,7 @@ class BugReportService: NSObject, BugReportServiceProtocol {
             bugReport.githubLabels.append("Nightly")
         }
         
-        if ProcessInfo.processInfo.isiOSAppOnMac {
+        if ProcessInfo.processInfo.isRunningOnMac {
             bugReport.githubLabels.append("macOS")
         }
         
@@ -183,7 +183,7 @@ class BugReportService: NSObject, BugReportServiceProtocol {
     }
     
     private var os: String {
-        if ProcessInfo.processInfo.isiOSAppOnMac {
+        if ProcessInfo.processInfo.isRunningOnMac {
             // The other APIs report macOS's equivalent iOS version, so lets use the right one to get the macOS version.
             "macOS \(ProcessInfo.processInfo.operatingSystemVersionString)"
         } else {

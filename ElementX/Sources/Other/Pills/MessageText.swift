@@ -16,7 +16,7 @@ final class MessageTextView: UITextView, TextAttachmentViewProviderDelegate, UIG
     
     override func addGestureRecognizer(_ gestureRecognizer: UIGestureRecognizer) {
         // We don't need to change the behaviour on MacOS
-        if !ProcessInfo.processInfo.isiOSAppOnMac {
+        if !ProcessInfo.processInfo.isRunningOnMac {
             gestureRecognizer.delegate = self
         }
         super.addGestureRecognizer(gestureRecognizer)
@@ -269,7 +269,7 @@ struct MessageText: UIViewRepresentable {
         }
         
         func textViewDidChangeSelection(_ textView: UITextView) {
-            guard !ProcessInfo.processInfo.isiOSAppOnMac else {
+            guard !ProcessInfo.processInfo.isRunningOnMac else {
                 return
             }
             textView.selectedTextRange = nil

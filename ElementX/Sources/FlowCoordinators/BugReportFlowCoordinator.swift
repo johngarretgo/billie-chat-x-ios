@@ -111,7 +111,7 @@ class BugReportFlowCoordinator: FlowCoordinatorProtocol {
             
             switch action {
             case .done:
-                if ProcessInfo.processInfo.isiOSAppOnMac {
+                if ProcessInfo.processInfo.isRunningOnMac {
                     internalNavigationStackCoordinator?.setSheetCoordinator(nil)
                 } else {
                     internalNavigationStackCoordinator?.pop()
@@ -120,7 +120,7 @@ class BugReportFlowCoordinator: FlowCoordinatorProtocol {
         }
         .store(in: &cancellables)
         
-        if ProcessInfo.processInfo.isiOSAppOnMac {
+        if ProcessInfo.processInfo.isRunningOnMac {
             // On macOS the QuickLook is a separate window, closing a pushed QuickLook
             // controller closes the whole Settings sheet so lets add another one.
             internalNavigationStackCoordinator?.setSheetCoordinator(coordinator)

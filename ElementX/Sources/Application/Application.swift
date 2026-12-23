@@ -37,7 +37,7 @@ struct Application: App {
             appCoordinator.toPresentable()
                 .statusBarHidden(shouldHideStatusBar)
                 .overlay(alignment: .top) {
-                    if #available(iOS 26, *), ProcessInfo.processInfo.isiOSAppOnMac {
+                    if #available(iOS 26, *), ProcessInfo.processInfo.isRunningOnMac {
                         // Fake an old-school titlebar to reduce the "floaty-ness" of everything with liquid glass.
                         Divider().ignoresSafeArea()
                     }
@@ -93,7 +93,7 @@ struct Application: App {
                     .environment(\.openURL, openURLAction(appCoordinator: appCoordinator, windowType: type))
             }
         }
-        .defaultSize(width: ProcessInfo.processInfo.isiOSAppOnMac ? 600 : 400, height: 800)
+        .defaultSize(width: ProcessInfo.processInfo.isRunningOnMac ? 600 : 400, height: 800)
         .windowResizability(.contentSize)
     }
     

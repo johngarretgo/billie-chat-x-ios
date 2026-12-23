@@ -1056,7 +1056,7 @@ class RootFlowCoordinator: FlowCoordinatorProtocol {
                 return
             }
             
-            if kind == .native, ProcessInfo.processInfo.isiOSAppOnMac {
+            if kind == .native, ProcessInfo.processInfo.isRunningOnMac {
                 openNativeCallWindow(userSession: userSession)
             } else {
                 stateMachine.tryEvent(.presentCallScreen(.init(userID: userID, isNative: kind == .native)),
@@ -1073,7 +1073,7 @@ class RootFlowCoordinator: FlowCoordinatorProtocol {
                 stateMachine.tryEvent(.restoreCallScreen)
             }
         case .dismiss:
-            if ProcessInfo.processInfo.isiOSAppOnMac, !stateMachine.state.isPresenting(.callScreen) {
+            if ProcessInfo.processInfo.isRunningOnMac, !stateMachine.state.isPresenting(.callScreen) {
                 // The native call's own window, which isn't part of the state.
                 appMediator.windowManager.closeSecondaryWindow(forType: .call)
             } else {

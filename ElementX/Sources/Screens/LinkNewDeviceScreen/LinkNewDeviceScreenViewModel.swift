@@ -31,7 +31,7 @@ class LinkNewDeviceScreenViewModel: LinkNewDeviceScreenViewModelType, LinkNewDev
             return
         }
         
-        let isQRCodeScanningSupported = !ProcessInfo.processInfo.isiOSAppOnMac
+        let isQRCodeScanningSupported = !ProcessInfo.processInfo.isRunningOnMac
         
         super.init(initialViewState: LinkNewDeviceScreenViewState(showLinkDesktopComputerButton: isQRCodeScanningSupported))
         
