@@ -9,7 +9,9 @@
 import AVFoundation
 import CallKit
 import Combine
+#if canImport(ElementCall)
 import ElementCall
+#endif
 import Foundation
 import PushKit
 import UIKit

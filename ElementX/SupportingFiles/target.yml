@@ -118,7 +118,6 @@ targets:
           CFBundleTypeRole: Viewer
           LSHandlerRank: Owner
           LSItemContentTypes: $(PILLS_UT_TYPE_IDENTIFIER)
-        LSSupportsOpeningDocumentsInPlace: false
 
     entitlements:
       path: ElementX.entitlements
@@ -225,7 +224,9 @@ targets:
 
     dependencies:
     - target: NSE
+      platformFilter: iOS
     - target: ShareExtension
+      platformFilter: iOS
     - target: MatrixRustSDKMocks
     - package: MatrixRustSDK
       embed: true
@@ -250,14 +251,17 @@ targets:
     - target: MapLibreShim
       link: false
       embed: true
+      platformFilter: iOS
     # The app just embeds the framework so it's in the bundle for the shim's load 
     # command to resolve against.
     - framework: ../../MapLibre.framework
       implicit: true
       link: false
       embed: true
+      platformFilter: iOS
     - package: ElementCall
       product: ElementCall
+      platformFilter: iOS
     - package: LiveKitWebRTC
     - package: PostHog
     - package: SwiftState

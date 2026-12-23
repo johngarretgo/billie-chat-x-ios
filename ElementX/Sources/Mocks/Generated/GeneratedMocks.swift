@@ -10,7 +10,9 @@
 import AnalyticsEvents
 import AVFoundation
 import CallKit
+#if canImport(ElementCall)
 import ElementCall
+#endif
 import Foundation
 import LocalAuthentication
 import Photos

@@ -5,6 +5,7 @@
 // Please see LICENSE files in the repository root for full details.
 //
 
+#if canImport(ElementCall)
 import Combine
 import ElementCall
 
@@ -90,3 +91,5 @@ private extension ElementCallSystemEvent {
         }
     }
 }
+
+#endif

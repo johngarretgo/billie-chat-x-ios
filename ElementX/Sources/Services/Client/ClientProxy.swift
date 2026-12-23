@@ -8,7 +8,9 @@
 
 @preconcurrency import Combine
 import CryptoKit
+#if canImport(ElementCall)
 import ElementCall
+#endif
 import Foundation
 import MatrixRustSDK
 import OrderedCollections
@@ -371,7 +373,11 @@ class ClientProxy: ClientProxyProtocol {
     }
     
     func makeNativeCallBackend() -> (any ElementCallMatrixBackendProtocol)? {
+        #if canImport(ElementCall)
         (client as? Client).flatMap { SDKMatrixBackend(client: $0, logger: NativeCallStack.Logger()) }
+        #else
+        nil
+        #endif
     }
     
     var isLoginWithQRCodeSupported: Bool {

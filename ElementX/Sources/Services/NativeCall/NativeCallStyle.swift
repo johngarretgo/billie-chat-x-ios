@@ -5,6 +5,7 @@
 // Please see LICENSE files in the repository root for full details.
 //
 
+#if canImport(ElementCall)
 import Compound
 import ElementCall
 import SwiftUI
@@ -164,3 +165,5 @@ struct NativeCallAvatars: ElementCallAvatarRenderingProtocol {
                                     mediaProvider: mediaProvider))
     }
 }
+
+#endif

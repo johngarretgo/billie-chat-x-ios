@@ -105,9 +105,14 @@ class AppCoordinator: AppCoordinatorProtocol, NotificationManagerDelegate, Secur
         // The same PostHog project as the embedded call.
         let callAnalyticsConfiguration = AnalyticsConfiguration(host: appSettings.elementCallPosthogAPIHost,
                                                                 apiKey: appSettings.elementCallPosthogAPIKey)
+        #if canImport(ElementCall)
         let callAnalytics = NativeCallAnalytics {
             PostHogNativeCallAnalyticsClient(configuration: callAnalyticsConfiguration)
         }
+        #else
+        _ = callAnalyticsConfiguration
+        let callAnalytics: NativeCallAnalytics? = nil
+        #endif
         analyticsService = AnalyticsService(client: posthogAnalyticsClient, appSettings: appSettings, callAnalytics: callAnalytics)
         
         userIndicatorController = UserIndicatorController()

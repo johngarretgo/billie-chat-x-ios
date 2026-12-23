@@ -5,6 +5,7 @@
 // Please see LICENSE files in the repository root for full details.
 //
 
+#if canImport(ElementCall)
 import ElementCall
 import Foundation
 import MatrixRustSDK
@@ -206,3 +207,5 @@ nonisolated struct SDKStickyEventSet {
         }
     }
 }
+
+#endif

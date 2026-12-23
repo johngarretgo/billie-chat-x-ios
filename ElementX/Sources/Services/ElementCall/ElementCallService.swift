@@ -7,7 +7,9 @@
 //
 
 import Combine
+#if canImport(ElementCall)
 import ElementCall
+#endif
 import MatrixRustSDK
 
 /// One account's side of its calls, on that account's client: the ringing call's room, its decline,
@@ -51,6 +53,7 @@ final class ElementCallService: ElementCallServiceProtocol {
             .eraseToAnyPublisher()
     }
     
+    #if canImport(ElementCall)
     /// The native call stack, while the setting is on.
     private var nativeCallStack: NativeCallStack?
     private var nativeCallCancellable: AnyCancellable?
@@ -58,6 +61,9 @@ final class ElementCallService: ElementCallServiceProtocol {
     var nativeCallController: ElementCallController? {
         nativeCallStack?.controller
     }
+    #else
+    var nativeCallController: ElementCallController? { nil }
+    #endif
     
     /// Call screens waiting in `setupCallSession` for the manager's reply, by room.
     private var callSessionSetUpContinuations: [String: CheckedContinuation<Void, Never>] = [:]
@@ -109,24 +115,34 @@ final class ElementCallService: ElementCallServiceProtocol {
             return false
         }
         
+        #if canImport(ElementCall)
         guard let nativeCallStack else {
             fatalError("Native calls are on but the account has no native call stack.")
         }
         
         nativeCallStack.handleCallRequest(roomProxy: roomProxy, isVoiceCall: isVoiceCall, answeredFromCallKit: answeredFromCallKit)
         return true
+        #else
+        return false
+        #endif
     }
     
     func minimizeNativeCall() {
+        #if canImport(ElementCall)
         nativeCallStack?.minimize()
+        #endif
     }
     
     func restoreNativeCall() {
+        #if canImport(ElementCall)
         nativeCallStack?.restore()
+        #endif
     }
     
     func endNativeCall() {
+        #if canImport(ElementCall)
         nativeCallStack?.endCall()
+        #endif
     }
     
     func setupCallSession(roomID: String, roomDisplayName: String, isVideo: Bool, kind: ElementCallSessionKind) async {
@@ -213,6 +229,7 @@ final class ElementCallService: ElementCallServiceProtocol {
     
     // MARK: - Native calls
     
+    #if canImport(ElementCall)
     /// Builds or releases the call stack to match the setting.
     private func updateNativeCallStack() {
         guard userSettings.app.nativeCallEnabled else {
@@ -259,6 +276,9 @@ final class ElementCallService: ElementCallServiceProtocol {
         nativeCallStack.endCall()
         actionsSubject.send(.nativeCallPresentation(.dismiss))
     }
+    #else
+    private func updateNativeCallStack() { }
+    #endif
     
     // MARK: - Private
     

@@ -7,7 +7,9 @@
 //
 
 import Combine
+#if canImport(ElementCall)
 import ElementCall
+#endif
 import Foundation
 import MatrixRustSDK
 

@@ -6,7 +6,9 @@
 // Please see LICENSE files in the repository root for full details.
 //
 
+#if canImport(ElementCall)
 import ElementCall
+#endif
 import Foundation
 import MatrixRustSDK
 

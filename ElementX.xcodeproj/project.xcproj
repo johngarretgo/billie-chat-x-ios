@@ -168,12 +168,6 @@
       },
     }, {
       "kind": "remote",
-      "repository": "https://github.com/element-hq/matrix-rust-components-swift",
-      "version": {
-        "version": "26.12.17",
-      },
-    }, {
-      "kind": "remote",
       "repository": "https://github.com/PostHog/posthog-ios",
       "version": {
         "version": "3.98.2",
@@ -221,17 +215,20 @@
         "version": "2.2.1",
       },
     }, {
-      "kind": "remote",
-      "repository": "https://github.com/element-hq/matrix-rich-text-editor-swift",
-      "version": {
-        "version": "2.42.1",
-      },
-    }, {
       "kind": "local",
       "path": "Components/BuildExtensions",
     }, {
       "kind": "local",
       "path": "compound-ios",
+    }, {
+      "kind": "local",
+      "path": "../pkgs/matrix-rust-components-swift",
+    }, {
+      "kind": "local",
+      "path": "../pkgs/matrix-rich-text-editor-swift",
+    }, {
+      "kind": "local",
+      "path": "../pkgs/opus-swift",
     },
   ],
   "files": [
@@ -2996,6 +2993,13 @@
                   ],
                 }, {
                   "kind": "group",
+                  "path": "Catalyst",
+                  "children": [
+                    { "path": "CatalystCompat.swift", "target-membership": [ "ElementX/compile-sources" ] },
+                    { "path": "ElementCallCatalystStubs.swift", "target-membership": [ "ElementX/compile-sources" ] },
+                  ],
+                }, {
+                  "kind": "group",
                   "path": "CollapsibleFlowLayout",
                   "children": [
                     { "path": "CollapsibleReactionLayout.swift", "target-membership": [ "ElementX/compile-sources" ] },
@@ -4770,12 +4774,15 @@
       "children": [
         { "path": "<PROJECT>/Components/BuildExtensions" },
         { "path": "<PROJECT>/compound-ios" },
+        { "path": "<PROJECT>/../pkgs/matrix-rich-text-editor-swift" },
+        { "path": "<PROJECT>/../pkgs/matrix-rust-components-swift" },
+        { "path": "<PROJECT>/../pkgs/opus-swift" },
       ],
     }, {
       "kind": "group",
       "name": "Frameworks",
       "children": [
-        { "path": "<PRODUCTS>/MapLibre.framework", "target-membership": [ { "build-phase": "ElementX/copy/Embed Frameworks", "code-sign-on-copy": true, "header-preservation": "remove-on-copy" } ] },
+        { "path": "<PRODUCTS>/MapLibre.framework", "target-membership": [ { "build-phase": "ElementX/copy/Embed Frameworks", "platforms": [ "ios" ], "code-sign-on-copy": true, "header-preservation": "remove-on-copy" } ] },
       ],
     }, {
       "kind": "group",
@@ -4798,10 +4805,10 @@
             "MapLibreShim/frameworks",
           ],
         },
-        { "path": "<PRODUCTS>/MapLibreShim.framework", "id": "44E8BAA982EC260E74CCCB22", "type": "wrapper.framework", "index": false, "target-membership": [ { "build-phase": "ElementX/copy/Embed Frameworks", "code-sign-on-copy": true, "header-preservation": "remove-on-copy" } ] },
-        { "path": "<PRODUCTS>/NSE.appex", "id": "0D8F620C8B314840D8602E3F", "index": false, "target-membership": [ { "build-phase": "ElementX/copy/Embed Foundation Extensions", "header-preservation": "remove-on-copy" } ] },
+        { "path": "<PRODUCTS>/MapLibreShim.framework", "id": "44E8BAA982EC260E74CCCB22", "type": "wrapper.framework", "index": false, "target-membership": [ { "build-phase": "ElementX/copy/Embed Frameworks", "platforms": [ "ios" ], "code-sign-on-copy": true, "header-preservation": "remove-on-copy" } ] },
+        { "path": "<PRODUCTS>/NSE.appex", "id": "0D8F620C8B314840D8602E3F", "index": false, "target-membership": [ { "build-phase": "ElementX/copy/Embed Foundation Extensions", "platforms": [ "ios" ], "header-preservation": "remove-on-copy" } ] },
         { "path": "<PRODUCTS>/PreviewTests.xctest", "id": "D95E8C0EFEC0C6F96EDAA71A", "index": false },
-        { "path": "<PRODUCTS>/ShareExtension.appex", "id": "3D8BEEFCA07BEA43F4F4BF77", "index": false, "target-membership": [ { "build-phase": "ElementX/copy/Embed Foundation Extensions", "header-preservation": "remove-on-copy" } ] },
+        { "path": "<PRODUCTS>/ShareExtension.appex", "id": "3D8BEEFCA07BEA43F4F4BF77", "index": false, "target-membership": [ { "build-phase": "ElementX/copy/Embed Foundation Extensions", "platforms": [ "ios" ], "header-preservation": "remove-on-copy" } ] },
         { "path": "<PRODUCTS>/UITests.xctest", "id": "F506C6ADB1E1DA6638078E11", "index": false },
         { "path": "<PRODUCTS>/UnitTests.xctest", "id": "AAC9344689121887B74877AF", "index": false },
       ],
@@ -4815,11 +4822,11 @@
       "product-type": "application",
       "legacy-team-id": "$(DEVELOPMENT_TEAM)",
       "dependencies": [
-        "NSE",
-        "ShareExtension",
+        { "target": "NSE", "platforms": [ "ios" ] },
+        { "target": "ShareExtension", "platforms": [ "ios" ] },
         "MatrixRustSDKMocks",
         "MapLibreInterface",
-        "MapLibreShim",
+        { "target": "MapLibreShim", "platforms": [ "ios" ] },
       ],
       "build-phases": [
         {
@@ -4935,6 +4942,15 @@
           "product-name": "Macros",
           "build-phase": { "build-phase": "frameworks" },
         }, {
+          "product-name": "MatrixRustSDK",
+          "build-phase": { "build-phase": "copy/Embed Frameworks", "code-sign-on-copy": true, "header-preservation": "remove-on-copy" },
+        }, {
+          "product-name": "MatrixRustSDK",
+          "build-phase": { "build-phase": "frameworks" },
+        }, {
+          "product-name": "WysiwygComposer",
+          "build-phase": { "build-phase": "frameworks" },
+        }, {
           "package": "DSWaveformImage",
           "product-name": "DSWaveformImageViews",
           "build-phase": { "build-phase": "frameworks" },
@@ -4989,7 +5005,7 @@
         }, {
           "package": "element-call-ios",
           "product-name": "ElementCall",
-          "build-phase": { "build-phase": "frameworks" },
+          "build-phase": { "build-phase": "frameworks", "platforms": [ "ios" ] },
         }, {
           "package": "element-call-swift",
           "product-name": "EmbeddedElementCall",
@@ -5001,18 +5017,6 @@
         }, {
           "package": "matrix-analytics-events",
           "product-name": "AnalyticsEvents",
-          "build-phase": { "build-phase": "frameworks" },
-        }, {
-          "package": "matrix-rich-text-editor-swift",
-          "product-name": "WysiwygComposer",
-          "build-phase": { "build-phase": "frameworks" },
-        }, {
-          "package": "matrix-rust-components-swift",
-          "product-name": "MatrixRustSDK",
-          "build-phase": { "build-phase": "copy/Embed Frameworks", "code-sign-on-copy": true, "header-preservation": "remove-on-copy" },
-        }, {
-          "package": "matrix-rust-components-swift",
-          "product-name": "MatrixRustSDK",
           "build-phase": { "build-phase": "frameworks" },
         }, {
           "package": "posthog-ios",
@@ -5093,6 +5097,9 @@
           "product-name": "Macros",
           "build-phase": { "build-phase": "frameworks" },
         }, {
+          "product-name": "MatrixRustSDK",
+          "build-phase": { "build-phase": "frameworks" },
+        }, {
           "package": "DeviceKit",
           "product-name": "DeviceKit",
           "build-phase": { "build-phase": "frameworks" },
@@ -5115,10 +5122,6 @@
         }, {
           "package": "Version",
           "product-name": "Version",
-          "build-phase": { "build-phase": "frameworks" },
-        }, {
-          "package": "matrix-rust-components-swift",
-          "product-name": "MatrixRustSDK",
           "build-phase": { "build-phase": "frameworks" },
         }, {
           "package": "swift-collections",
@@ -5166,12 +5169,11 @@
           "product-name": "Macros",
           "build-phase": { "build-phase": "frameworks" },
         }, {
-          "package": "KeychainAccess",
-          "product-name": "KeychainAccess",
+          "product-name": "MatrixRustSDK",
           "build-phase": { "build-phase": "frameworks" },
         }, {
-          "package": "matrix-rust-components-swift",
-          "product-name": "MatrixRustSDK",
+          "package": "KeychainAccess",
+          "product-name": "KeychainAccess",
           "build-phase": { "build-phase": "frameworks" },
         }, {
           "package": "swift-collections",
@@ -5223,12 +5225,11 @@
           "product-name": "Macros",
           "build-phase": { "build-phase": "frameworks" },
         }, {
-          "package": "Dynamic",
-          "product-name": "Dynamic",
+          "product-name": "MatrixRustSDK",
           "build-phase": { "build-phase": "frameworks" },
         }, {
-          "package": "matrix-rust-components-swift",
-          "product-name": "MatrixRustSDK",
+          "package": "Dynamic",
+          "product-name": "Dynamic",
           "build-phase": { "build-phase": "frameworks" },
         }, {
           "package": "swift-async-algorithms",
@@ -5270,7 +5271,6 @@
       ],
       "package-product-members": [
         {
-          "package": "matrix-rust-components-swift",
           "product-name": "MatrixRustSDK",
           "build-phase": { "build-phase": "frameworks" },
         }, {
@@ -5314,6 +5314,9 @@
       ],
       "package-product-members": [
         {
+          "product-name": "MatrixRustSDK",
+          "build-phase": { "build-phase": "frameworks" },
+        }, {
           "package": "DeviceKit",
           "product-name": "DeviceKit",
           "build-phase": { "build-phase": "frameworks" },
@@ -5340,10 +5343,6 @@
         }, {
           "package": "matrix-analytics-events",
           "product-name": "AnalyticsEvents",
-          "build-phase": { "build-phase": "frameworks" },
-        }, {
-          "package": "matrix-rust-components-swift",
-          "product-name": "MatrixRustSDK",
           "build-phase": { "build-phase": "frameworks" },
         }, {
           "package": "posthog-ios",
@@ -5402,6 +5401,9 @@
       ],
       "package-product-members": [
         {
+          "product-name": "MatrixRustSDK",
+          "build-phase": { "build-phase": "frameworks" },
+        }, {
           "package": "DeviceKit",
           "product-name": "DeviceKit",
           "build-phase": { "build-phase": "frameworks" },
@@ -5420,10 +5422,6 @@
         }, {
           "package": "SwiftState",
           "product-name": "SwiftState",
-          "build-phase": { "build-phase": "frameworks" },
-        }, {
-          "package": "matrix-rust-components-swift",
-          "product-name": "MatrixRustSDK",
           "build-phase": { "build-phase": "frameworks" },
         }, {
           "package": "sentry-apple-binaries",
@@ -5571,7 +5569,7 @@
       "product-type": "library.static",
       "legacy-team-id": "DBJ7NGX7H7",
       "dependencies": [
-        { "kind": "package", "package": "matrix-rust-components-swift", "product-name": "MatrixRustSDK" },
+        { "kind": "package", "product-name": "MatrixRustSDK" },
       ],
       "build-phases": [
         "compile-sources",
@@ -5697,7 +5695,7 @@
     "PRODUCTION_APP_NAME": "Billie Chat X",
     "PRODUCT_NAME": "$(TARGET_NAME)",
     "SDKROOT": "iphoneos",
-    "SUPPORTS_MACCATALYST": "NO",
+    "SUPPORTS_MACCATALYST": "YES",
     "SWIFT_ACTIVE_COMPILATION_CONDITIONS[config=Debug]": "DEBUG",
     "SWIFT_COMPILATION_MODE[config=Release]": "wholemodule",
     "SWIFT_OPTIMIZATION_LEVEL[config=Debug]": "-Onone",

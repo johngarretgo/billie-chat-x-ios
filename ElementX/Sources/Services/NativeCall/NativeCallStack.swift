@@ -5,6 +5,7 @@
 // Please see LICENSE files in the repository root for full details.
 //
 
+#if canImport(ElementCall)
 import Combine
 import ElementCall
 import Foundation
@@ -182,3 +183,5 @@ final class NativeCallStack {
         }
     }
 }
+
+#endif

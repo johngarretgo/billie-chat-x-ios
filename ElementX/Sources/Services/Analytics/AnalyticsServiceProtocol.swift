@@ -6,7 +6,9 @@
 //
 
 import AnalyticsEvents
+#if canImport(ElementCall)
 import ElementCall
+#endif
 
 /// A service responsible for managing analytics clients and sending events through them.
 ///

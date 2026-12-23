@@ -8,7 +8,9 @@
 
 import AnalyticsEvents
 import Combine
+#if canImport(ElementCall)
 import ElementCall
+#endif
 import PostHog
 
 class AnalyticsService: AnalyticsServiceProtocol {

@@ -13,6 +13,15 @@ import Foundation
 nonisolated extension URL {
     /// The URL of the primary app group container.
     static var appGroupContainerDirectory: URL {
+        #if targetEnvironment(macCatalyst)
+        // Mac Catalyst test build: ad-hoc signed without the App Group entitlement, so macOS refuses
+        // the group container. A signed build would carry the entitlement and drop this.
+        if ProcessInfo.processInfo.environment["BILLIE_CATALYST_TEST"] != nil {
+            let url = URL.applicationSupportDirectory.appending(component: InfoPlistReader.main.appGroupIdentifier, directoryHint: .isDirectory)
+            try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+            return url
+        }
+        #endif
         guard let url = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: InfoPlistReader.main.appGroupIdentifier) else {
             MXLog.error("Application Group unavailable, falling back to the application folder")
             // Browserstack doesn't properly handle AppGroup entitlements so this fails, presumably because of the resigning happening on their side

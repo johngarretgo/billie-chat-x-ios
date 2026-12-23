@@ -5,6 +5,7 @@
 // Please see LICENSE files in the repository root for full details.
 //
 
+#if canImport(ElementCall)
 import Combine
 import ElementCall
 
@@ -56,3 +57,5 @@ final class NativeCallRoomContext: ElementCallRoomContextProtocol {
                                                                       avatarURL: $0.avatarURL)) }) { first, _ in first }
     }
 }
+
+#endif

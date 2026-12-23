@@ -1137,9 +1137,13 @@ class RootFlowCoordinator: FlowCoordinatorProtocol {
             fatalError("The native call controller is missing.")
         }
         
+        #if canImport(ElementCall)
         let parameters = NativeCallScreenCoordinatorParameters(controller: controller)
         let coordinator = NativeCallScreenCoordinator(parameters: parameters)
         navigationRootCoordinator.setOverlayCoordinator(coordinator, animated: true)
+        #else
+        _ = controller
+        #endif
         analyticsService.track(screen: .RoomCall)
     }
     
@@ -1150,9 +1154,13 @@ class RootFlowCoordinator: FlowCoordinatorProtocol {
             return
         }
         
+        #if canImport(ElementCall)
         let parameters = NativeCallScreenCoordinatorParameters(controller: controller)
         let coordinator = NativeCallScreenCoordinator(parameters: parameters)
         appMediator.windowManager.registerCoordinator(coordinator, flowCoordinator: nil, forWindowType: .call)
+        #else
+        _ = controller
+        #endif
     }
     
     private func minimizeCallScreen(isNative: Bool) {

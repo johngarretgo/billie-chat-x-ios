@@ -54,7 +54,7 @@ settings:
   KEYCHAIN_ACCESS_GROUP_IDENTIFIER: "$(DEVELOPMENT_TEAM).$(BASE_BUNDLE_IDENTIFIER)"
   MARKETING_VERSION: 1.0.0
   CURRENT_PROJECT_VERSION: 43
-  SUPPORTS_MACCATALYST: false
+  SUPPORTS_MACCATALYST: true
   ARCHS: arm64
 
 include:
@@ -75,8 +75,7 @@ include:
 packages:
   # Element/Matrix dependencies
   MatrixRustSDK:
-    url: https://github.com/element-hq/matrix-rust-components-swift
-    exactVersion: 26.12.17
+    path: ../pkgs/matrix-rust-components-swift
     # path: ../matrix-rust-sdk
   Compound:
     path: compound-ios
@@ -101,13 +100,15 @@ packages:
     revision: 60bc01f2e3b31445dc723f5af1a777b63d18e6c2 # pinned due to https://github.com/matrix-org/emojibase-bindings/issues/59
     # exactVersion: 1.5.0
     # path: ../emojibase-bindings
+  # Mac Catalyst test: overrides SwiftOGG's opus-swift (its Catalyst slice has no opus symbols)
+  YbridOpus:
+    path: ../pkgs/opus-swift
   SwiftOGG:
     url: https://github.com/element-hq/swift-ogg
     exactVersion: 0.0.4
     # path: ../swift-ogg
   WysiwygComposer:
-    url: https://github.com/element-hq/matrix-rich-text-editor-swift
-    exactVersion: 2.42.1
+    path: ../pkgs/matrix-rich-text-editor-swift
     # path: ../matrix-rich-text-editor/platforms/ios/lib/WysiwygComposer
   
   # External dependencies

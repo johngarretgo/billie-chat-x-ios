@@ -7,7 +7,9 @@
 //
 
 import Combine
+#if canImport(ElementCall)
 import ElementCall
+#endif
 
 /// What the host has to do about a native call, beyond running it.
 enum NativeCallPresentation: Equatable {
