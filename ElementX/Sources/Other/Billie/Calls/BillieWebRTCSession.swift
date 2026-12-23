@@ -37,6 +37,9 @@ final class BillieWebRTCSession: NSObject {
     private var isRestartingCapture = false
     private var hasRemoteDescription = false
     private var pendingRemoteCandidates: [BillieCallSignaling.Candidate] = []
+    /// Kinds of connection options (host, srflx, relay) gathered here and received from the other side, for the log.
+    private var localCandidateKinds: [String: Int] = [:]
+    private var remoteCandidateKinds: [String: Int] = [:]
     private let onEvent: (Event) -> Void
 
     init(iceServers: [LKRTCIceServer], isVideo: Bool, onEvent: @escaping (Event) -> Void) {
@@ -93,6 +96,7 @@ final class BillieWebRTCSession: NSObject {
             return
         }
         for candidate in candidates {
+            remoteCandidateKinds[Self.candidateKind(candidate.candidate), default: 0] += 1
             let iceCandidate = LKRTCIceCandidate(sdp: candidate.candidate, sdpMLineIndex: candidate.sdpMLineIndex, sdpMid: candidate.sdpMid)
             peerConnection?.add(iceCandidate) { error in
                 if let error { MXLog.error("Call: failed adding a remote candidate: \(error)") }
@@ -102,6 +106,10 @@ final class BillieWebRTCSession: NSObject {
 
     private func didSetRemoteDescription() {
         hasRemoteDescription = true
+        // Options written into the other side's offer or answer count too.
+        for line in (peerConnection?.remoteDescription?.sdp ?? "").components(separatedBy: .newlines) where line.hasPrefix("a=candidate:") {
+            remoteCandidateKinds[Self.candidateKind(line), default: 0] += 1
+        }
         let pending = pendingRemoteCandidates
         pendingRemoteCandidates = []
         addRemoteCandidates(pending)
@@ -194,7 +202,22 @@ final class BillieWebRTCSession: NSObject {
 
     fileprivate func handle(_ event: Event) {
         if case .remoteVideo(let track) = event { remoteVideoTrack = track }
+        if case .localCandidate(let candidate) = event { localCandidateKinds[Self.candidateKind(candidate.candidate), default: 0] += 1 }
         onEvent(event)
+    }
+
+    fileprivate func logConnectionState(_ state: String) {
+        MXLog.info("Call: connection \(state) | own options \(Self.describe(localCandidateKinds)) | other side's options \(Self.describe(remoteCandidateKinds))")
+    }
+
+    /// "host", "srflx" (found through a STUN server), "relay" (TURN) or "prflx", from a candidate line.
+    static func candidateKind(_ candidate: String) -> String {
+        guard let range = candidate.range(of: " typ ") else { return "unknown" }
+        return String(candidate[range.upperBound...].prefix { !$0.isWhitespace })
+    }
+
+    private static func describe(_ kinds: [String: Int]) -> String {
+        kinds.isEmpty ? "none" : kinds.sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value)" }.joined(separator: " ")
     }
 }
 
@@ -211,6 +234,7 @@ extension BillieWebRTCSession: LKRTCPeerConnectionDelegate {
 
     nonisolated func peerConnection(_ peerConnection: LKRTCPeerConnection, didChange newState: LKRTCIceConnectionState) {
         Task { @MainActor in
+            self.logConnectionState(Self.name(of: newState))
             switch newState {
             case .connected, .completed: self.handle(.connected)
             case .disconnected: self.handle(.disconnected)
@@ -220,7 +244,23 @@ extension BillieWebRTCSession: LKRTCPeerConnectionDelegate {
         }
     }
 
-    nonisolated func peerConnection(_ peerConnection: LKRTCPeerConnection, didChange newState: LKRTCIceGatheringState) { }
+    nonisolated func peerConnection(_ peerConnection: LKRTCPeerConnection, didChange newState: LKRTCIceGatheringState) {
+        guard newState == .complete else { return }
+        Task { @MainActor in self.logConnectionState("options gathered") }
+    }
+
+    private nonisolated static func name(of state: LKRTCIceConnectionState) -> String {
+        switch state {
+        case .new: "new"
+        case .checking: "checking"
+        case .connected: "connected"
+        case .completed: "completed"
+        case .failed: "failed"
+        case .disconnected: "disconnected"
+        case .closed: "closed"
+        default: "state \(state.rawValue)"
+        }
+    }
 
     nonisolated func peerConnection(_ peerConnection: LKRTCPeerConnection, didGenerate candidate: LKRTCIceCandidate) {
         let value = BillieCallSignaling.Candidate(candidate: candidate.sdp, sdpMid: candidate.sdpMid, sdpMLineIndex: candidate.sdpMLineIndex)

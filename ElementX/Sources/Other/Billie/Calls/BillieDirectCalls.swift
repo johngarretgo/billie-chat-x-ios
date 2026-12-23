@@ -125,7 +125,7 @@ final class BillieDirectCalls {
         do {
             let sdp = try await session.answer(offer: offer)
             await send(.answer, BillieCallSignaling.answer(callID: call.callID, partyID: partyID, sdp: sdp, isVideo: call.isVideo), roomID: call.roomID)
-            scheduleTimeout(callID: call.callID, reason: "Couldn't connect")
+            scheduleTimeout(callID: call.callID, reason: "Couldn't connect to the other device", after: 30)
         } catch {
             MXLog.error("Call: failed answering: \(error)")
             await hangUp(reason: "ice_failed")
@@ -138,14 +138,14 @@ final class BillieDirectCalls {
         end("Declined")
     }
 
-    func hangUp(reason: String = "user_hangup") async {
+    func hangUp(reason: String = "user_hangup", message: String = "Call ended") async {
         guard let call else { return }
         if case .ended = call.phase {
             dismiss()
             return
         }
         await send(.hangup, BillieCallSignaling.hangup(callID: call.callID, partyID: partyID, reason: reason), roomID: call.roomID)
-        end("Call ended")
+        end(message)
     }
 
     func toggleMute() {
@@ -207,6 +207,7 @@ final class BillieDirectCalls {
             call.peerPartyID = peerPartyID
             call.phase = .connecting
             self.call = call
+            scheduleTimeout(callID: call.callID, reason: "Couldn't connect to the other device", after: 30)
             Task {
                 await send(.selectAnswer, BillieCallSignaling.selectAnswer(callID: call.callID, partyID: partyID, selectedPartyID: peerPartyID),
                            roomID: call.roomID)
@@ -311,7 +312,7 @@ final class BillieDirectCalls {
         case .disconnected:
             break // ICE often recovers by itself; a failure follows if not.
         case .failed:
-            Task { await hangUp(reason: "ice_failed") }
+            Task { await hangUp(reason: "ice_failed", message: "Couldn't connect to the other device") }
         case .remoteVideo:
             call.isVideo = true
             self.call = call
@@ -345,6 +346,7 @@ final class BillieDirectCalls {
     }
 
     private func end(_ reason: String) {
+        MXLog.info("Call: ended (\(reason))")
         stopRinging()
         timeoutTask?.cancel()
         candidateFlushTask?.cancel()
@@ -373,7 +375,10 @@ final class BillieDirectCalls {
             case .ringing where call.direction == .outgoing:
                 await hangUp(reason: "invite_timeout")
                 end(reason)
-            case .ringing, .connecting:
+            case .connecting:
+                // Tell the other side too, or it keeps showing "Connecting…".
+                await hangUp(reason: "ice_failed", message: reason)
+            case .ringing:
                 end(reason)
             default:
                 break
@@ -427,6 +432,7 @@ final class BillieDirectCalls {
             MXLog.info("Call: the homeserver offers no TURN relay")
             return []
         }
+        MXLog.info("Call: the homeserver offers a TURN relay (\(uris.count) addresses)")
         return [LKRTCIceServer(urlStrings: uris,
                                username: result.json?["username"] as? String,
                                credential: result.json?["password"] as? String)]

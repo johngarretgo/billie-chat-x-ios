@@ -236,4 +236,11 @@ struct BillieFeaturesTests {
         #expect(!EventTimelineItemProxy.isThreadReplyFallback(json: realReply))
         #expect(!EventTimelineItemProxy.isThreadReplyFallback(json: plainReply))
     }
+    
+    @Test
+    func callCandidateKinds() {
+        #expect(BillieWebRTCSession.candidateKind("candidate:1 1 udp 2122260223 abc.local 51000 typ host generation 0") == "host")
+        #expect(BillieWebRTCSession.candidateKind("a=candidate:2 1 udp 1686052607 1.2.3.4 51000 typ srflx raddr 0.0.0.0 rport 0") == "srflx")
+        #expect(BillieWebRTCSession.candidateKind("nonsense") == "unknown")
+    }
 }
