@@ -89,6 +89,7 @@ struct TimelineViewRepresentable: UIViewControllerRepresentable {
         TimelineTableViewController(coordinator: context.coordinator,
                                     isScrolledToBottom: $viewModelContext.isScrolledToBottom,
                                     isReadMarkerVisible: $viewModelContext.isReadMarkerVisible,
+                                    billieSeenMessageDepth: $viewModelContext.billieSeenMessageDepth,
                                     hasNewMessagesAtBottom: $viewModelContext.hasNewMessagesAtBottom,
                                     floatingDate: $viewModelContext.floatingDate,
                                     scrollToBottomPublisher: viewModelContext.viewState.timelineState.scrollToBottomPublisher,

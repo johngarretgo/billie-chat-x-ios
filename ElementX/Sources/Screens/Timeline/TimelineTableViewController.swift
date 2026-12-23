@@ -144,6 +144,7 @@ class TimelineTableViewController: UIViewController {
     
     @Binding private var isScrolledToBottom: Bool
     @Binding private var isReadMarkerVisible: Bool
+    @Binding private var billieSeenMessageDepth: Int
     @Binding private var hasNewMessagesAtBottom: Bool
     @Binding private var floatingDate: Date?
     
@@ -182,6 +183,7 @@ class TimelineTableViewController: UIViewController {
     init(coordinator: TimelineViewRepresentable.Coordinator,
          isScrolledToBottom: Binding<Bool>,
          isReadMarkerVisible: Binding<Bool>,
+         billieSeenMessageDepth: Binding<Int>,
          hasNewMessagesAtBottom: Binding<Bool>,
          floatingDate: Binding<Date?>,
          scrollToBottomPublisher: PassthroughSubject<Void, Never>,
@@ -190,6 +192,7 @@ class TimelineTableViewController: UIViewController {
         self.coordinator = coordinator
         _isScrolledToBottom = isScrolledToBottom
         _isReadMarkerVisible = isReadMarkerVisible
+        _billieSeenMessageDepth = billieSeenMessageDepth
         _hasNewMessagesAtBottom = hasNewMessagesAtBottom
         _floatingDate = floatingDate
         
@@ -488,6 +491,24 @@ class TimelineTableViewController: UIViewController {
         
         if isReadMarkerVisible != isVisible {
             isReadMarkerVisible = isVisible
+        }
+        
+        updateSeenMessageDepth()
+    }
+    
+    /// Billie Chat X: records how many messages up from the bottom have been on screen; it only grows.
+    private func updateSeenMessageDepth() {
+        guard let dataSource,
+              let maxVisibleIndexPath = tableView.indexPathsForVisibleRows?.max() else {
+            return
+        }
+        // The table is flipped: row 0 is the newest item.
+        let depth = (0...maxVisibleIndexPath.row).count { row in
+            guard let id = dataSource.itemIdentifier(for: IndexPath(row: row, section: maxVisibleIndexPath.section)) else { return false }
+            return timelineItemsDictionary[id]?.identifier.eventID != nil
+        }
+        if depth > billieSeenMessageDepth {
+            billieSeenMessageDepth = depth
         }
     }
     

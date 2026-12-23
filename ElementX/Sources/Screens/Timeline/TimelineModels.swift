@@ -136,6 +136,8 @@ struct TimelineViewState: BindableState {
     var areThreadsEnabled: Bool
     var linkPreviewsMode = LinkPreviewMode.off
     var jumpToReadMarkerEnabled: Bool
+    /// Billie Chat X: the chat's unread message count when it was opened.
+    var billieUnreadAtOpen = 0
     
     var messageSelection = TimelineMessageSelectionState()
     
@@ -183,6 +185,9 @@ struct TimelineViewStateBindings {
     /// Whether the read marker (NEW banner) is currently visible in the timeline viewport.
     /// Used to hide the jump-to-unread button once the user has scrolled to the read marker.
     var isReadMarkerVisible = false
+    
+    /// Billie Chat X: how many messages up from the bottom have been on screen during this visit.
+    var billieSeenMessageDepth = 0
     
     /// Whether new messages have arrived while the user is scrolled away from the bottom of a
     /// live timeline. Drives the presence dot on the scroll-to-bottom button and resets when the
@@ -394,6 +399,8 @@ extension TimelineViewState {
     /// and there's nothing to jump to.
     var shouldShowJumpToReadMarker: Bool {
         guard jumpToReadMarkerEnabled else { return false }
+        // Billie Chat X: the marker can sit above messages already read, so hide once every unread message has been on screen.
+        if bindings.billieSeenMessageDepth >= billieUnreadAtOpen { return false }
         if timelineState.readMarkerUniqueID != nil {
             return !bindings.isReadMarkerVisible
         }

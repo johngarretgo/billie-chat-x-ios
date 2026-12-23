@@ -116,6 +116,9 @@ class TimelineViewModel: TimelineViewModelType, TimelineViewModelProtocol {
                    mediaProvider: userSession.mediaProvider,
                    contentScannerService: userSession.contentScannerService)
         
+        let roomInfo = roomProxy.infoPublisher.value
+        state.billieUnreadAtOpen = Int(max(roomInfo.unreadMessagesCount, roomInfo.unreadNotificationsCount))
+        
         if focussedEventID != nil {
             // The timeline controller will start loading a detached timeline.
             showFocusLoadingIndicator()
