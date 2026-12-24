@@ -140,6 +140,9 @@ targets:
     settings:
       base:
         PRODUCT_NAME: $(APP_NAME)
+        # Billie Chat X for Mac: the .app file name shows in macOS prompts (e.g. "… Wants to Use … to Sign In").
+        PRODUCT_NAME[sdk=macosx*]: $(APP_DISPLAY_NAME)
+        PRODUCT_MODULE_NAME: $(APP_NAME)
         PRODUCT_BUNDLE_IDENTIFIER: $(BASE_BUNDLE_IDENTIFIER)
         MARKETING_VERSION: $(MARKETING_VERSION)
         CURRENT_PROJECT_VERSION: $(CURRENT_PROJECT_VERSION)
