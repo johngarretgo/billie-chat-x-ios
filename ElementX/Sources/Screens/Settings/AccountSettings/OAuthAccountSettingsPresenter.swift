@@ -43,7 +43,8 @@ class OAuthAccountSettingsPresenter: NSObject {
     func start() {
         let accountURL = presenterHook.update(accountURL)
         
-        let session = ASWebAuthenticationSession(url: accountURL, callback: .oAuthRedirectURL(redirectURL)) { [continuation] _, error in
+        let session = ASWebAuthenticationSession(url: accountURL, callback: .oAuthRedirectURL(redirectURL)) { @Sendable [continuation] _, error in
+            // Billie Chat X for Mac: macOS calls this on a background queue, so it must not be main-actor isolated.
             guard let continuation else { return }
             
             if error?.isOAuthUserCancellation == true {

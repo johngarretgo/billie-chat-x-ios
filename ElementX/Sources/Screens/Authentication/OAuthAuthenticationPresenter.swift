@@ -72,7 +72,8 @@ class OAuthAuthenticationPresenter: NSObject {
         let authenticationURL = presenterHook.update(oAuthData.url, homeserver: oAuthData.homeserver)
         
         let response = await withCheckedContinuation { continuation in
-            let session = ASWebAuthenticationSession(url: authenticationURL, callback: .oAuthRedirectURL(redirectURL)) { url, error in
+            let session = ASWebAuthenticationSession(url: authenticationURL, callback: .oAuthRedirectURL(redirectURL)) { @Sendable url, error in
+                // Billie Chat X for Mac: macOS calls this on a background queue, so it must not be main-actor isolated.
                 MXLog.info("Handling callback from the session.")
                 continuation.resume(returning: Response(url: url, isExternal: false, error: error))
             }
