@@ -57,7 +57,7 @@ class SpacesScreenViewModel: SpacesScreenViewModelType, SpacesScreenViewModelPro
             .combineLatest(staticRoomSummaryProvider.roomListPublisher)
             .throttle(for: .seconds(1), scheduler: DispatchQueue.main, latest: true)
             .map { filters, summaries in
-                Dictionary(filters.filter { $0.level == 0 }.map { ($0.room.id, BillieSpaceUnread.unreadCount(in: $0.descendants, summaries: summaries)) }) { first, _ in first }
+                Dictionary(filters.filter { $0.level == 0 }.map { ($0.room.id, BillieSpaceUnread.unreadCount(in: $0.allRoomIDs(in: filters), summaries: summaries)) }) { first, _ in first }
             }
             .weakAssign(to: \.state.unreadCounts, on: self)
             .store(in: &cancellables)
@@ -95,7 +95,8 @@ class SpacesScreenViewModel: SpacesScreenViewModelType, SpacesScreenViewModelPro
         case .createSpace:
             actionsSubject.send(.showCreateSpace)
         case .openNextUnread(let spaceID):
-            let descendants = spaceServiceProxy.spaceFilterPublisher.value.first { $0.room.id == spaceID }?.descendants ?? []
+            let filters = spaceServiceProxy.spaceFilterPublisher.value
+            let descendants = filters.first { $0.room.id == spaceID }?.allRoomIDs(in: filters) ?? []
             if let roomID = BillieSpaceUnread.nextUnreadRoomID(in: descendants, summaries: staticRoomSummaryProvider.roomListPublisher.value) {
                 BillieRouter.open(.room(roomID: roomID, via: []))
             } else {

@@ -138,6 +138,8 @@ class RoomScreenViewModel: RoomScreenViewModelType, RoomScreenViewModelProtocol 
     
     func stop() {
         Task {
+            // Billie Chat X: marked unread while open (here or on another device), so leaving mustn't clear it.
+            guard !BillieMarkedUnread.keptUnread.contains(roomProxy.id), !roomProxy.infoPublisher.value.isMarkedUnread else { return }
             // When navigating away from the room, we need to mark the room as both read
             // and fully read for Synapse to clear this room from the app's badge count.
             _ = await roomProxy.markAsRead(receiptType: userSettings.account.sharePresence ? .read : .readPrivate)

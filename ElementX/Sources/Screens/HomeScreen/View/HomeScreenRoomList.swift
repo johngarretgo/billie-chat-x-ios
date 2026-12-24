@@ -114,7 +114,8 @@ struct HomeScreenRoomList: View {
             }
         }
         ForEach(grouped, id: \.0.id) { subspace, rooms in
-            if !rooms.isEmpty {
+            // Shown even without chats, unless a filter or search is hiding them.
+            if !rooms.isEmpty || !(context.viewState.bindings.filtersState.isFiltering || !context.viewState.bindings.searchQuery.isEmpty) {
                 groupHeader(id: subspace.room.id, title: subspace.room.name)
                 if !collapsedGroups.contains(subspace.room.id) {
                     ForEach(rooms) { room in

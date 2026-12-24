@@ -28,6 +28,17 @@ final class BillieHiddenSpaces {
     }
 }
 
+extension SpaceServiceFilter {
+    /// The space's rooms including those in its sub-spaces. The SDK gives a top-level space only its direct
+    /// children, and each sub-space everything below it.
+    func allRoomIDs(in filters: [SpaceServiceFilter]) -> Set<String> {
+        guard level == 0 else { return descendants }
+        return filters
+            .filter { $0.level == 1 && descendants.contains($0.room.id) }
+            .reduce(into: descendants) { $0.formUnion($1.descendants) }
+    }
+}
+
 enum BillieSpaceUnread {
     /// The chat to open from a space: its newest unread (not muted) chat, if any.
     static func nextUnreadRoomID(in descendants: Set<String>, summaries: [RoomSummary]) -> String? {

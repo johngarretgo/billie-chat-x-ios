@@ -293,9 +293,18 @@ private struct NavigationTabCoordinatorView<Tag: Hashable>: View {
         if ProcessInfo.processInfo.isRunningOnMac {
             HStack(spacing: 0) {
                 BillieMacRailView()
-                    .overlay(alignment: .trailing) { Divider().ignoresSafeArea() }
+                    .overlay(alignment: .trailing) { Divider().ignoresSafeArea(edges: .bottom) }
                     .background { BillieMacShortcuts() }
                 tabViewLayout
+            }
+            // A plain strip for the window buttons with a line under it, as in Billie Chat for Mac.
+            .overlay(alignment: .top) {
+                Divider()
+                    .frame(maxWidth: .infinity)
+                    .background(alignment: .bottom) {
+                        Color.compound.bgCanvasDefault.ignoresSafeArea(edges: .top)
+                    }
+                    .allowsHitTesting(false)
             }
         } else {
             tabViewLayout

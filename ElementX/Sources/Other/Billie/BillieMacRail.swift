@@ -16,6 +16,8 @@ final class BillieMacRail {
     var unreadRooms: [HomeScreenRoom] = []
     /// Top-level spaces, before hiding.
     var spaces: [SpaceServiceFilter] = []
+    /// Top-level spaces and their sub-spaces.
+    var allFilters: [SpaceServiceFilter] = []
     var selectedSpaceID: String?
     /// The open chat, for the next/previous unread shortcuts.
     var selectedRoomID: String?
@@ -120,7 +122,7 @@ struct BillieMacRailView: View {
             .padding(.vertical, 12)
         }
         .frame(width: 74)
-        .background(Color.compound.bgSubtleSecondary.ignoresSafeArea())
+        .background(Color.compound.bgSubtleSecondary.ignoresSafeArea(edges: .bottom))
         .task { await BillieHiddenSpaces.shared.load() }
     }
 
@@ -160,21 +162,12 @@ struct BillieMacRailView: View {
         Button {
             withAnimation(.elementDefault) { rail.showsHiddenSpaces.toggle() }
         } label: {
-            HStack(spacing: 3) {
-                Image(systemName: rail.showsHiddenSpaces ? "eye.slash" : "eye")
-                    .font(.system(size: 11, weight: .semibold))
-                Text("\(rail.hiddenSpaces.count)")
-                    .font(.compound.bodyXSSemibold)
-                Image(systemName: "chevron.down")
-                    .font(.system(size: 9, weight: .bold))
-                    .rotationEffect(.degrees(rail.showsHiddenSpaces ? 180 : 0))
-            }
-            .foregroundStyle(.compound.textSecondary)
-            .padding(.horizontal, 8)
-            .frame(height: 22)
-            .background(Capsule().fill(Color.compound.bgCanvasDefault))
-            .overlay(Capsule().stroke(Color.compound.borderInteractiveSecondary, lineWidth: 1))
-            .contentShape(Capsule())
+            Image(systemName: "chevron.down")
+                .font(.system(size: 12, weight: .semibold))
+                .rotationEffect(.degrees(rail.showsHiddenSpaces ? 180 : 0))
+                .foregroundStyle(.compound.iconSecondary)
+                .frame(width: 46, height: 22)
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .help(rail.showsHiddenSpaces ? "Hide hidden spaces" : "Show hidden spaces")
@@ -196,7 +189,7 @@ struct BillieMacRailView: View {
         }
         .buttonStyle(.plain)
         .contextMenu {
-            BillieSpaceActions.menuItems(spaceID: space.room.id, roomIDs: space.descendants, isHidden: isHidden, includesLeave: false)
+            BillieSpaceActions.menuItems(spaceID: space.room.id, roomIDs: space.allRoomIDs(in: rail.allFilters), isHidden: isHidden, includesLeave: false)
         }
         .accessibilityLabel(space.room.name)
         .accessibilityAddTraits(isSelected ? .isSelected : [])

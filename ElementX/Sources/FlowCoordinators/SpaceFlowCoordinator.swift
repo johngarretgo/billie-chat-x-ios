@@ -39,6 +39,9 @@ class SpaceFlowCoordinator: FlowCoordinatorProtocol {
     private let selectedSpaceRoomSubject: CurrentValueSubject<String?, Never> = .init(nil)
     
     private var spaceScreenCoordinator: SpaceScreenCoordinator?
+    private var billieLobbyCoordinator: BillieLobbyCoordinator?
+    /// Whether the next create flow makes a space instead of a room (the lobby's Add Space).
+    private var billieCreatesSubspace = false
     private var childSpaceFlowCoordinator: SpaceFlowCoordinator?
     private var roomFlowCoordinator: RoomFlowCoordinator?
     private var membersFlowCoordinator: RoomMembersFlowCoordinator?
@@ -148,7 +151,12 @@ class SpaceFlowCoordinator: FlowCoordinatorProtocol {
     private func openSettingsIfRequested() {
         let spaceID = entryPoint.spaceID
         guard let request = BillieSpaceSettings.takeRequest(for: spaceID) else { return }
-        billieOpenedForSettings = request == .settings
+        billieOpenedForSettings = true
+        perform(request)
+    }
+    
+    private func perform(_ request: BillieSpaceSettings.Request) {
+        let spaceID = entryPoint.spaceID
         Task {
             guard case .joined(let roomProxy) = await flowParameters.userSession.clientProxy.roomForIdentifier(spaceID),
                   stateMachine.state == .space else { return } // The user may have moved on while the room loaded.
@@ -332,6 +340,10 @@ class SpaceFlowCoordinator: FlowCoordinatorProtocol {
                 startMembersFlow(roomProxy: roomProxy)
             case (.membersFlow, .stopMembersFlow, .space):
                 membersFlowCoordinator = nil
+                if billieOpenedForSettings {
+                    billieOpenedForSettings = false
+                    actionsSubject.send(.finished)
+                }
                 
             case (.space, .startSettingsFlow, .settingsFlow):
                 guard let roomProxy = context.userInfo as? JoinedRoomProxyProtocol else { return }
@@ -376,6 +388,12 @@ class SpaceFlowCoordinator: FlowCoordinatorProtocol {
     private func presentSpace() {
         guard case let .space(spaceRoomListProxy) = entryPoint else { fatalError("Attempting to show a space with the wrong entry point.") }
         
+        // Billie Chat X for Mac: Billie's lobby is the only page for a space (user's request).
+        if ProcessInfo.processInfo.isRunningOnMac {
+            presentBillieLobby(spaceRoomListProxy: spaceRoomListProxy)
+            return
+        }
+        
         let parameters = SpaceScreenCoordinatorParameters(spaceRoomListProxy: spaceRoomListProxy,
                                                           spaceServiceProxy: spaceServiceProxy,
                                                           selectedSpaceRoomPublisher: selectedSpaceRoomSubject.asCurrentValuePublisher(),
@@ -410,6 +428,39 @@ class SpaceFlowCoordinator: FlowCoordinatorProtocol {
                 }
             }
             .store(in: &cancellables)
+        
+        if isChildFlow {
+            navigationStackCoordinator.push(coordinator) { [weak self] in
+                self?.actionsSubject.send(.finished)
+            }
+        } else {
+            navigationStackCoordinator.setRootCoordinator(coordinator) { [weak self] in
+                self?.actionsSubject.send(.finished)
+            }
+        }
+    }
+    
+    private func presentBillieLobby(spaceRoomListProxy: SpaceRoomListProxyProtocol) {
+        let create: (Bool) -> Void = { [weak self] isSpace in
+            guard let self, stateMachine.state == .space else { return }
+            billieCreatesSubspace = isSpace
+            stateMachine.tryEvent(.startCreateChildRoomFlow, userInfo: spaceRoomListProxy.spaceServiceRoomPublisher.value)
+        }
+        let actions = BillieSpaceLobbyActions(openRoom: { [weak self] roomID in
+            guard let self, stateMachine.state == .space else { return }
+            stateMachine.tryEvent(.startRoomFlow(roomID: roomID))
+        }, request: { [weak self] request in
+            guard let self, stateMachine.state == .space else { return }
+            perform(request)
+        }, addRoom: { create(false) }, addSpace: { create(true) }, left: { [weak self] in
+            guard let self, stateMachine.state == .space else { return }
+            stateMachine.tryEvent(.leftSpace)
+        })
+        let coordinator = BillieLobbyCoordinator(spaceRoomListProxy: spaceRoomListProxy,
+                                                 clientProxy: flowParameters.userSession.clientProxy,
+                                                 mediaProvider: flowParameters.userSession.mediaProvider,
+                                                 actions: actions)
+        billieLobbyCoordinator = coordinator
         
         if isChildFlow {
             navigationStackCoordinator.push(coordinator) { [weak self] in
@@ -634,7 +685,7 @@ class SpaceFlowCoordinator: FlowCoordinatorProtocol {
     
     private func startCreateChildFlow(space: SpaceServiceRoom) {
         let stackCoordinator = NavigationStackCoordinator()
-        let flowCoordinator = StartChatFlowCoordinator(entryPoint: .createRoomInSpace(space),
+        let flowCoordinator = StartChatFlowCoordinator(entryPoint: billieCreatesSubspace ? .createSpaceInSpace(space) : .createRoomInSpace(space),
                                                        userDiscoveryService: UserDiscoveryService(clientProxy: flowParameters.userSession.clientProxy),
                                                        navigationStackCoordinator: stackCoordinator,
                                                        flowParameters: flowParameters)
@@ -655,10 +706,14 @@ class SpaceFlowCoordinator: FlowCoordinatorProtocol {
         navigationStackCoordinator.setSheetCoordinator(stackCoordinator) { [weak self] in
             guard let self else { return }
             stateMachine.tryEvent(.stopCreateChildRoomFlow)
+            billieCreatesSubspace = false
+            billieLobbyCoordinator?.reloadRooms()
             switch flowCoordinatorResult {
             case .room(let id):
                 stateMachine.tryEvent(.startRoomFlow(roomID: id))
                 spaceScreenCoordinator?.resetRoomList()
+            case .space where billieLobbyCoordinator != nil:
+                break // The lobby shows the new sub-space as a section.
             case .space(let spaceRoomListProxy):
                 stateMachine.tryEvent(.startChildFlow, userInfo: spaceRoomListProxy)
                 spaceScreenCoordinator?.resetRoomList()

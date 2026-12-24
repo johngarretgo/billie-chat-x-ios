@@ -17,9 +17,28 @@ class BillieLobbyCoordinator: CoordinatorProtocol {
         model = BillieLobbyModel(kind: kind, clientProxy: clientProxy, mediaProvider: mediaProvider)
     }
 
+    /// The lobby of one space, wherever the space is opened from (in place of Element X's space page on the Mac).
+    init(spaceRoomListProxy: SpaceRoomListProxyProtocol, clientProxy: ClientProxyProtocol, mediaProvider: MediaProviderProtocol, actions: BillieSpaceLobbyActions) {
+        model = BillieLobbyModel(kind: .chats, clientProxy: clientProxy, mediaProvider: mediaProvider)
+        model.showSpace(spaceRoomListProxy.spaceServiceRoomPublisher.value, actions: actions)
+    }
+    
+    func reloadRooms() {
+        model.reloadRooms()
+    }
+
     func toPresentable() -> AnyView {
         AnyView(BillieLobbyScreen(model: model))
     }
+}
+
+/// What the lobby of a space opened as its own page asks its flow to do.
+struct BillieSpaceLobbyActions {
+    let openRoom: (String) -> Void
+    let request: (BillieSpaceSettings.Request) -> Void
+    let addRoom: () -> Void
+    let addSpace: () -> Void
+    let left: () -> Void
 }
 
 /// What the lobby shows, kept up to date from the room list and the space service.
@@ -64,6 +83,9 @@ final class BillieLobbyModel {
         }
     }
     private(set) var scopeSpaceName: String?
+    /// Set when the lobby is one space's own page, which then doesn't follow the rail.
+    private(set) var pageSpace: SpaceServiceRoom?
+    @ObservationIgnored private(set) var pageActions: BillieSpaceLobbyActions?
     /// The scoped space's own rooms and subspaces, joined or not (Billie Chat's space lobby).
     private(set) var spaceRooms = [SpaceServiceRoom]()
     /// Rooms of each joined sub-space, keyed by its ID, for its own section (as in Billie Chat).
@@ -115,7 +137,7 @@ final class BillieLobbyModel {
     }
 
     private func update(topLevelSpaces: [SpaceServiceRoom], filters: [SpaceServiceFilter], summaries: [RoomSummary]) {
-        let descendants = Dictionary(filters.filter { $0.level == 0 }.map { ($0.room.id, $0.descendants) }) { first, _ in first }
+        let descendants = Dictionary(filters.filter { $0.level == 0 }.map { ($0.room.id, $0.allRoomIDs(in: filters)) }) { first, _ in first }
         spaces = topLevelSpaces
             .map { space in
                 Space(id: space.id,
@@ -129,13 +151,23 @@ final class BillieLobbyModel {
         allChats = summaries
             .filter { $0.isJoined && !$0.isSpace }
             .sorted { ($0.lastMessageDate ?? .distantPast) > ($1.lastMessageDate ?? .distantPast) }
-        descendantsBySpace = Dictionary(filters.map { ($0.room.id, $0.descendants) }) { first, _ in first }
+        descendantsBySpace = Dictionary(filters.map { ($0.room.id, $0.allRoomIDs(in: filters)) }) { first, _ in first }
         spaceNames = Dictionary(filters.map { ($0.room.id, $0.room.name) }) { first, _ in first }
         filtersByID = Dictionary(filters.map { ($0.room.id, $0) }) { first, _ in first }
         recomputeChats()
     }
     
     // MARK: - Space rooms
+    
+    func showSpace(_ space: SpaceServiceRoom, actions: BillieSpaceLobbyActions) {
+        pageSpace = space
+        pageActions = actions
+        scopeSpaceID = space.id
+    }
+    
+    func reloadRooms() {
+        Task { await spaceRoomList?.reset() }
+    }
     
     /// The chat list filter for a subspace, so its arrow can scope the list to it.
     func filter(forSpaceID spaceID: String) -> SpaceServiceFilter? {
@@ -212,13 +244,13 @@ final class BillieLobbyModel {
     
     /// The open space itself, for Leave Space.
     var scopeSpaceRoom: SpaceServiceRoom? {
-        scopeSpaceID.flatMap { filter(forSpaceID: $0)?.room }
+        pageSpace ?? scopeSpaceID.flatMap { filter(forSpaceID: $0)?.room }
     }
     
     /// Every room in the open space and its sub-spaces, for Mark as Read.
     var scopeRoomIDs: Set<String> {
         guard let scopeSpaceID else { return [] }
-        return filter(forSpaceID: scopeSpaceID)?.descendants ?? Set(spaceRooms.map(\.id))
+        return descendantsBySpace[scopeSpaceID] ?? Set(spaceRooms.map(\.id))
     }
     
     private func recomputeChats() {
@@ -226,7 +258,7 @@ final class BillieLobbyModel {
         if let scopeSpaceID {
             let members = descendantsBySpace[scopeSpaceID] ?? []
             chats = chats.filter { members.contains($0.id) }
-            scopeSpaceName = spaceNames[scopeSpaceID]
+            scopeSpaceName = spaceNames[scopeSpaceID] ?? pageSpace?.name
         } else {
             scopeSpaceName = nil
         }
@@ -321,7 +353,7 @@ struct BillieLobbyScreen: View {
             Text("The room itself stays; it's only taken out of the space.")
         }
         .onChange(of: BillieMacRail.shared.selectedSpaceID, initial: true) {
-            if model.kind == .chats, ProcessInfo.processInfo.isRunningOnMac {
+            if model.kind == .chats, model.pageSpace == nil, ProcessInfo.processInfo.isRunningOnMac {
                 model.scopeSpaceID = BillieMacRail.shared.selectedSpaceID
             }
         }
@@ -382,10 +414,19 @@ struct BillieLobbyScreen: View {
         .padding(.top, Self.isMac ? 12 : 14)
     }
 
+    /// Opens a page of the space from its own flow, or through the chats when the lobby stands beside the chat list.
+    private func request(_ request: BillieSpaceSettings.Request, spaceID: String) {
+        if let actions = model.pageActions {
+            actions.request(request)
+        } else {
+            BillieSpaceSettings.open(spaceID: spaceID, request: request)
+        }
+    }
+    
     /// Billie Chat X for Mac: a space lobby's Members button and ⋯ menu (Invite, Space Settings, Leave Space), as in Billie Chat.
     private func scopeButtons(spaceID: String) -> some View {
         HStack(spacing: 6) {
-            Button { BillieSpaceSettings.open(spaceID: spaceID, request: .members) } label: {
+            Button { request(.members, spaceID: spaceID) } label: {
                 CompoundIcon(\.user, size: .medium, relativeTo: .compound.bodyLG)
                     .foregroundStyle(.compound.iconPrimary)
                     .frame(width: 36, height: 32)
@@ -395,8 +436,8 @@ struct BillieLobbyScreen: View {
             .help("Members")
             .accessibilityLabel("Members")
             Menu {
-                Button { BillieSpaceSettings.open(spaceID: spaceID, request: .invite) } label: { Label("Invite", systemImage: "person.badge.plus") }
-                Button { BillieSpaceSettings.open(spaceID: spaceID) } label: { Label("Space Settings", systemImage: "gearshape") }
+                Button { request(.invite, spaceID: spaceID) } label: { Label("Invite", systemImage: "person.badge.plus") }
+                Button { request(.settings, spaceID: spaceID) } label: { Label("Space Settings", systemImage: "gearshape") }
                 Divider()
                 Button(role: .destructive) { isConfirmingLeaveScope = true } label: { Label("Leave Space", systemImage: "rectangle.portrait.and.arrow.right") }
             } label: {
@@ -413,7 +454,9 @@ struct BillieLobbyScreen: View {
         }
         .confirmationDialog("Leave \(model.scopeSpaceName ?? "this space")?", isPresented: $isConfirmingLeaveScope, titleVisibility: .visible) {
             Button("Leave", role: .destructive) {
-                if let room = model.scopeSpaceRoom { Task { _ = await model.leave(room) } }
+                if let room = model.scopeSpaceRoom {
+                    Task { if await model.leave(room) { model.pageActions?.left() } }
+                }
             }
         }
     }
@@ -440,7 +483,7 @@ struct BillieLobbyScreen: View {
             RoundedRectangle(cornerRadius: 20)
                 .fill(Color.compound.bgSubtleSecondary)
                 .overlay {
-                    RadialGradient(colors: [Color.compound.iconAccentPrimary.opacity(0.22), .clear],
+                    RadialGradient(colors: [Color.compound.iconInfoPrimary.opacity(0.22), .clear],
                                    center: .topTrailing, startRadius: 0, endRadius: 320)
                         .clipShape(RoundedRectangle(cornerRadius: 20))
                 }
@@ -602,8 +645,12 @@ struct BillieLobbyScreen: View {
                 .buttonStyle(.plain)
                 Spacer()
                 if model.canEditScope, let spaceID = model.scopeSpaceID {
-                    pill("Add Room", isAccent: true) { BillieLobbyAction.post(BillieLobbyAction.addRoomToSpace, spaceID: spaceID) }
-                    pill("Add Space") { BillieLobbyAction.post(BillieLobbyAction.addSpaceToSpace, spaceID: spaceID) }
+                    pill("Add Room", isAccent: true) {
+                        if let actions = model.pageActions { actions.addRoom() } else { BillieLobbyAction.post(BillieLobbyAction.addRoomToSpace, spaceID: spaceID) }
+                    }
+                    pill("Add Space") {
+                        if let actions = model.pageActions { actions.addSpace() } else { BillieLobbyAction.post(BillieLobbyAction.addSpaceToSpace, spaceID: spaceID) }
+                    }
                 }
             }
             if !roomsCollapsed {
@@ -769,7 +816,10 @@ struct BillieLobbyScreen: View {
 
     private func openSpaceRoom(_ room: SpaceServiceRoom) {
         if room.isSpace, room.state == .joined, let filter = model.filter(forSpaceID: room.id) {
+            BillieTabSwitcher.select(.chats)
             BillieMacRail.shared.selectSpace?(filter)
+        } else if room.state == .joined, let actions = model.pageActions {
+            actions.openRoom(room.id)
         } else {
             BillieRouter.open(.room(roomID: room.id, via: room.via))
         }

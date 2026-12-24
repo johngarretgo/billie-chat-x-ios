@@ -167,7 +167,12 @@ class HomeScreenViewModel: HomeScreenViewModelType, HomeScreenViewModelProtocol 
                     }
                 }
                 .receive(on: DispatchQueue.main)
-                .weakAssign(to: \.state.billieSubspaces, on: self)
+                .removeDuplicates()
+                .sink { [weak self] subspaces in
+                    self?.state.billieSubspaces = subspaces
+                    // The sub-spaces' chats belong in the space's list too.
+                    self?.updateFilter()
+                }
                 .store(in: &cancellables)
             userSession.clientProxy.spaceService.spaceFilterPublisher
                 .receive(on: DispatchQueue.main)
@@ -381,7 +386,10 @@ class HomeScreenViewModel: HomeScreenViewModelType, HomeScreenViewModelProtocol 
         
         userSession.clientProxy.spaceService.spaceFilterPublisher
             .receive(on: DispatchQueue.main)
-            .sink { filters in rail.spaces = filters.filter { $0.level == 0 } }
+            .sink { filters in
+                rail.allFilters = filters
+                rail.spaces = filters.filter { $0.level == 0 }
+            }
             .store(in: &cancellables)
         spaceFilterSubject
             .receive(on: DispatchQueue.main)
@@ -390,13 +398,19 @@ class HomeScreenViewModel: HomeScreenViewModelType, HomeScreenViewModelProtocol 
     }
     
     
+    /// On the Mac a space's list includes its sub-spaces' chats, grouped under their names.
+    private func billieRoomIDs(of filter: SpaceServiceFilter) -> Set<String> {
+        guard ProcessInfo.processInfo.isRunningOnMac else { return filter.descendants }
+        return filter.allRoomIDs(in: userSession.clientProxy.spaceService.spaceFilterPublisher.value)
+    }
+    
     private func updateFilter() {
         if state.shouldHideRoomList {
             roomSummaryProvider?.setFilter(.excludeAll)
         } else if state.bindings.isSearchFieldFocused {
             roomSummaryProvider?.setFilter(.search(query: state.bindings.searchQuery))
         } else if let spaceFilter = spaceFilterSubject.value {
-            roomSummaryProvider?.setFilter(.rooms(roomsIDs: spaceFilter.descendants,
+            roomSummaryProvider?.setFilter(.rooms(roomsIDs: billieRoomIDs(of: spaceFilter),
                                                   filters: state.bindings.filtersState.activeFilters.set))
         } else {
             roomSummaryProvider?.setFilter(.all(filters: state.bindings.filtersState.activeFilters.set))
