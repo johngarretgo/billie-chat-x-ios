@@ -5663,7 +5663,7 @@
     "CLASSIC_APP_KEYCHAIN_ACCESS_GROUP_IDENTIFIER": "$(DEVELOPMENT_TEAM).im.vector.app.keychain.shared",
     "CLASSIC_APP_KEYCHAIN_SERVICE_IDENTIFIER": "im.vector.app.encryption-manager-service",
     "COPY_PHASE_STRIP": "NO",
-    "CURRENT_PROJECT_VERSION": "43",
+    "CURRENT_PROJECT_VERSION": "48",
     "DEBUG_INFORMATION_FORMAT[config=Debug]": "dwarf",
     "DEBUG_INFORMATION_FORMAT[config=Release]": "dwarf-with-dsym",
     "DEVELOPMENT_TEAM": "DBJ7NGX7H7",

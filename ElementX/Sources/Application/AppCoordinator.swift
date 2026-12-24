@@ -31,6 +31,8 @@ class AppCoordinator: AppCoordinatorProtocol, NotificationManagerDelegate, Secur
     
     /// Common background task to continue long-running tasks in the background.
     private var backgroundTask: UIBackgroundTaskIdentifier?
+    /// Billie Chat X: pauses the services before iOS's background time runs out.
+    private var billieEarlyPauseTask: Task<Void, Never>?
     
     private var backgroundRefreshSyncObserver: AnyCancellable?
     
@@ -912,11 +914,30 @@ class AppCoordinator: AppCoordinatorProtocol, NotificationManagerDelegate, Secur
                 self.endActiveBackgroundTask()
             }
         }
+        
+        // Billie Chat X: pausing only at expiry let iOS suspend the app while the SDK was still committing to its
+        // SQLite stores in the App Group, which iOS punishes with a 0xdead10cc kill. Pause early instead, give
+        // in-flight writes a moment to finish, then end the task ourselves.
+        // Not on a Mac (the iPhone app on Apple silicon): a hidden window would stop syncing.
+        guard !ProcessInfo.processInfo.isRunningOnMac else { return }
+        let pauseAfter = max(1, min(20, UIApplication.shared.backgroundTimeRemaining - 10))
+        billieEarlyPauseTask?.cancel()
+        billieEarlyPauseTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds(pauseAfter))
+            guard let self, !Task.isCancelled, backgroundTask != nil else { return }
+            MXLog.info("Pausing services before the background time runs out.")
+            await pauseClientServices(isBackgroundTask: true)
+            try? await Task.sleep(for: .seconds(2))
+            guard !Task.isCancelled else { return }
+            endActiveBackgroundTask()
+        }
     }
     
     @objc
     private func applicationWillEnterForeground() {
         MXLog.info("Application will enter foreground")
+        billieEarlyPauseTask?.cancel()
+        billieEarlyPauseTask = nil
         endActiveBackgroundTask()
         Task {
             await resumeClientServices()
