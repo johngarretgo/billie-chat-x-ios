@@ -1245,13 +1245,28 @@ class ClientProxy: ClientProxyProtocol {
             return
         }
         
-        do {
-            let sessionVerificationController = try await client.getSessionVerificationController()
-            self.sessionVerificationController = SessionVerificationControllerProxy(sessionVerificationController: sessionVerificationController)
-        } catch {
-            MXLog.error("Failed retrieving session verification controller proxy with error: \(error)")
+        // Billie Chat X: state updates arrive in parallel tasks. Two builds made two proxies for the SDK's one shared
+        // controller; the replaced proxy's deinit cleared the shared delegate, so the first verification after sign-in
+        // never received the other device's answer or emojis. Await one build instead.
+        if let sessionVerificationControllerBuildTask {
+            await sessionVerificationControllerBuildTask.value
+            return
         }
+        
+        let task = Task {
+            do {
+                let sessionVerificationController = try await client.getSessionVerificationController()
+                self.sessionVerificationController = SessionVerificationControllerProxy(sessionVerificationController: sessionVerificationController)
+            } catch {
+                MXLog.error("Failed retrieving session verification controller proxy with error: \(error)")
+            }
+        }
+        sessionVerificationControllerBuildTask = task
+        await task.value
+        sessionVerificationControllerBuildTask = nil
     }
+    
+    private var sessionVerificationControllerBuildTask: Task<Void, Never>?
     
     private func loadUserAvatarURLFromCache() {
         loadCachedAvatarURLTask = Task {
