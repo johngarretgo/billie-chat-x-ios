@@ -20,6 +20,18 @@ final class BillieThreadSummaries {
     @ObservationIgnored private var loadedAt: [String: Date] = [:]
     @ObservationIgnored private var services: [String: RoomThreadListServiceProxyProtocol] = [:]
     @ObservationIgnored private var cancellables: [String: AnyCancellable] = [:]
+    /// Raised on every reset, so a load started for the previous session isn't kept.
+    @ObservationIgnored private var generation = 0
+    
+    /// Forgets everything. The thread list services hold their session's client, so keeping them
+    /// kept a signed-out session alive and sending requests.
+    func reset() {
+        generation += 1
+        cancellables.removeAll()
+        services.removeAll()
+        loadedAt.removeAll()
+        items.removeAll()
+    }
     
     /// The summary for a thread root, when the room's thread list has it.
     func summary(roomID: String, rootEventID: String) -> TimelineItemThreadSummary? {
@@ -48,7 +60,8 @@ final class BillieThreadSummaries {
         if let existing = services[roomID] {
             service = existing
         } else {
-            guard let roomProxy = await BillieAccount.shared.room(roomID) else { return }
+            let loadGeneration = generation
+            guard let roomProxy = await BillieAccount.shared.room(roomID), loadGeneration == generation else { return }
             service = roomProxy.threadListService()
             services[roomID] = service
             cancellables[roomID] = service.itemsPublisher

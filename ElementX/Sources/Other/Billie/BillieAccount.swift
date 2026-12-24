@@ -33,6 +33,9 @@ final class BillieAccount {
         self.read = read
         self.write = write
         self.upload = upload
+        BillieThreadSummaries.shared.reset()
+        BillieThreadNames.shared.reset()
+        BillieActiveThreads.shared.reset()
         NotificationCenter.default.post(name: .billieAccountConfigured, object: nil)
     }
 
