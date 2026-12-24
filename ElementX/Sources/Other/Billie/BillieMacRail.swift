@@ -30,6 +30,30 @@ final class BillieMacRail {
     var visibleSpaces: [SpaceServiceFilter] {
         spaces.filter { !BillieHiddenSpaces.shared.ids.contains($0.room.id) }
     }
+    
+    // MARK: - Last chat per space (as in Billie Chat)
+    
+    private static let lastRoomsKey = "billie.mac.lastRoomByScope"
+    @ObservationIgnored private var lastRoomByScope = UserDefaults.standard.dictionary(forKey: lastRoomsKey) as? [String: String] ?? [:]
+    
+    private var scopeKey: String { selectedSpaceID ?? "all" }
+    
+    /// Remembers the chat opened in the current space (or All Chats).
+    func rememberSelectedRoom(_ roomID: String?) {
+        selectedRoomID = roomID
+        guard let roomID else { return }
+        lastRoomByScope[scopeKey] = roomID
+        UserDefaults.standard.set(lastRoomByScope, forKey: Self.lastRoomsKey)
+    }
+    
+    /// After a space switch, reopens the chat last open there, or its lobby.
+    func restoreRoomForCurrentScope() {
+        if let roomID = lastRoomByScope[scopeKey] {
+            if roomID != selectedRoomID { openRoom?(roomID) }
+        } else {
+            NotificationCenter.default.post(name: BillieLobbyAction.goToLobby, object: "chats")
+        }
+    }
 }
 
 struct BillieMacRailView: View {
@@ -56,7 +80,6 @@ struct BillieMacRailView: View {
                 .padding(.vertical, 10)
             }
             VStack(spacing: 10) {
-                iconButton(\.notifications, label: "Inbox", isSelected: false) { BillieTabSwitcher.showInbox() }
                 // The profile picture opens Settings (user's request: no separate Settings button).
                 if let profile = rail.userProfile {
                     Button { rail.showSettings?() } label: {

@@ -50,7 +50,7 @@ class CreateRoomScreenViewModel: CreateRoomScreenViewModelType, CreateRoomScreen
             canSelectSpace = true
             if let preSelectedSpace {
                 selectedSpace = preSelectedSpace
-                if preSelectedSpace.joinRule != .public {
+                if preSelectedSpace.joinRule != .public, !isSpace { // Billie Chat X: spaces stay private.
                     selectedAccessType = .spaceMembers
                 }
             }

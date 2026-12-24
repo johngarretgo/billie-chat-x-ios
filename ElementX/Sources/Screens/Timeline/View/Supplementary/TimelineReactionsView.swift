@@ -207,6 +207,10 @@ struct TimelineReactionButton: View {
             .longPressWithFeedback {
                 showReactionSummary(reaction.key)
             }
+            // Billie Chat X for Mac: right-click shows who reacted, as in Billie Chat.
+            .billieOnSecondaryClick {
+                showReactionSummary(reaction.key)
+            }
             .accessibilityAddTraits(.isButton)
             .accessibilityLabel(accessibilityLabel)
             .accessibilityHint(toggleReactionAccessibilityActionName)

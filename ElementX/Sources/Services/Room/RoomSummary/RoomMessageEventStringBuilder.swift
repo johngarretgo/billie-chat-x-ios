@@ -122,7 +122,10 @@ nonisolated struct RoomMessageEventStringBuilder {
         let attributedEventSummary = AttributedString(eventSummary.string.trimmingCharacters(in: .whitespacesAndNewlines))
         
         var attributedPrefix = AttributedString(textToBold + ":")
-        attributedPrefix.bold()
+        // Billie Chat X for Mac: the sender isn't bold in chat list previews (user's request).
+        if !ProcessInfo.processInfo.isRunningOnMac {
+            attributedPrefix.bold()
+        }
         
         // Don't include the message body in the markdown otherwise it makes tappable links.
         return attributedPrefix + " " + attributedEventSummary

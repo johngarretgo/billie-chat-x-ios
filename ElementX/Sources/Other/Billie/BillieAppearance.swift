@@ -9,10 +9,16 @@ import SwiftUI
 
 /// Billie Chat X appearance: message style (bubbles or compact, like Billie Chat's Modern) and text size.
 enum BillieAppearance {
-    static let compactKey = "billie.timelineCompact"
+    nonisolated static let compactKey = "billie.timelineCompact"
     static let textSizeKey = CompoundTextScale.userDefaultsKey
     /// Compact until the person picks a style in Settings.
-    static let compactByDefault = true
+    nonisolated static let compactByDefault = true
+    
+    /// Mac compact layout: the message time is beside the sender's name instead of after the message.
+    nonisolated static var macShowsTimeBesideName: Bool {
+        guard ProcessInfo.processInfo.isRunningOnMac else { return false }
+        return UserDefaults.standard.object(forKey: compactKey) as? Bool ?? compactByDefault
+    }
 
     /// Clears build 16's text size override; the size is now an exact scale applied to every font (`CompoundTextScale`).
     static func applyTextSize(to scene: UIWindowScene) {

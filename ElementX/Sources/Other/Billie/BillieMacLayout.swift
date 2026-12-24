@@ -15,8 +15,10 @@ nonisolated enum BillieMacLayout {
     static let messageAvatarSize: CGFloat = 40
     /// Toolbar, header and rail icons on the Mac (drawn at 77%, so about Billie Chat's 21 pt on screen).
     static let toolbarIconSize: CGFloat = 28
-    /// Extra space between lines of a message, as a fraction of the line height (10% on the Mac).
-    static let extraLineSpacing: CGFloat = ProcessInfo.processInfo.isRunningOnMac ? 0.1 : 0
+    /// Extra space between lines of a message, as a fraction of the line height (Billie Chat's roomier 35% on the Mac).
+    static let extraLineSpacing: CGFloat = ProcessInfo.processInfo.isRunningOnMac ? 0.35 : 0
+    /// Space between a chat's name and its preview in the chat list.
+    static let roomCellLineSpacing: CGFloat = ProcessInfo.processInfo.isRunningOnMac ? 6 : 2
     
     /// The given spacing, 10% larger on the Mac.
     static func spacing(_ value: CGFloat) -> CGFloat {

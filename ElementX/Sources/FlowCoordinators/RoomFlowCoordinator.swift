@@ -158,6 +158,11 @@ class RoomFlowCoordinator: FlowCoordinatorProtocol {
                 }
                 
                 stateMachine.tryEvent(.presentRoomDetails, userInfo: EventUserInfo(animated: animated))
+                // Billie Chat X: the space lobby's Invite opens the invite screen over the details.
+                if BillieRoomInvite.takeRequest(for: roomID) {
+                    try? await Task.sleep(for: .milliseconds(600))
+                    stateMachine.tryEvent(.presentInviteUsersScreen(flow: .existingRoom))
+                }
             }
         case .roomMemberDetails(let userID):
             // Always assume this will be presented on the child, external permalinks to a user aren't for a room member.

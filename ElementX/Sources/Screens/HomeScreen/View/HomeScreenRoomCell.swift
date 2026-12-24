@@ -20,7 +20,7 @@ struct HomeScreenRoomCell: View {
     let mediaProvider: MediaProviderProtocol!
     let action: (HomeScreenViewAction) -> Void
     
-    private let verticalInsets = BillieMacLayout.spacing(12.0)
+    private let verticalInsets = BillieMacLayout.isMac ? 14.0 : 12.0
     private let horizontalInsets = 16.0
     
     var body: some View {
@@ -56,7 +56,7 @@ struct HomeScreenRoomCell: View {
     }
     
     private var content: some View {
-        VStack(alignment: .leading, spacing: 2) {
+        VStack(alignment: .leading, spacing: BillieMacLayout.roomCellLineSpacing) {
             header
             footer
         }
@@ -82,7 +82,8 @@ struct HomeScreenRoomCell: View {
                     Text(String(statusEmoji))
                 }
             }
-            .font(.compound.bodyLGSemibold)
+            // Billie Chat X for Mac: regular weight names (user's request).
+            .font(BillieMacLayout.isMac ? .compound.bodyLG : .compound.bodyLGSemibold)
             .foregroundColor(.compound.textPrimary)
             .frame(maxWidth: .infinity, alignment: .leading)
             

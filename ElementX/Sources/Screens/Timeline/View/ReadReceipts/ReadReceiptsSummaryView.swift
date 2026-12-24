@@ -11,13 +11,21 @@ import SwiftUI
 struct ReadReceiptsSummaryView: View {
     let orderedReadReceipts: [ReadReceipt]
     @EnvironmentObject private var context: TimelineViewModel.Context
+    @Environment(\.dismiss) private var dismiss
     
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text(L10n.commonSeenBy)
-                .font(.compound.bodyLGSemibold)
-                .foregroundColor(.compound.textPrimary)
-                .padding(.horizontal, 16)
+            HStack {
+                Text(L10n.commonSeenBy)
+                    .font(.compound.bodyLGSemibold)
+                    .foregroundColor(.compound.textPrimary)
+                Spacer()
+                // Billie Chat X for Mac: a sheet has no swipe to close there.
+                if ProcessInfo.processInfo.isRunningOnMac {
+                    BillieSheetCloseButton { dismiss() }
+                }
+            }
+            .padding(.horizontal, 16)
             ScrollView {
                 LazyVStack(spacing: 0) {
                     ForEach(orderedReadReceipts) { receipt in

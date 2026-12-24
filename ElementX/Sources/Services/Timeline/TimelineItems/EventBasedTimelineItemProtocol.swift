@@ -80,7 +80,10 @@ nonisolated extension EventBasedTimelineItemProtocol {
     var trailingReservedSize: CGSize {
         let textStyle: UIFont.TextStyle = .caption1 // matches compound.bodyXS
         let font = UIFont.compoundScaled(forTextStyle: textStyle)
-        let textSize = (localizedSendInfo as NSString).size(withAttributes: [.font: font])
+        // Billie Chat X for Mac: in the compact layout the time sits beside the name, so only "(edited)" is reserved.
+        let sendInfo = BillieAppearance.macShowsTimeBesideName ? (properties.isEdited ? L10n.commonEditedSuffix : "") : localizedSendInfo
+        if sendInfo.isEmpty, !hasStatusIcon { return .zero }
+        let textSize = (sendInfo as NSString).size(withAttributes: [.font: font])
         var width = textSize.width
         var height = textSize.height
         if hasStatusIcon {

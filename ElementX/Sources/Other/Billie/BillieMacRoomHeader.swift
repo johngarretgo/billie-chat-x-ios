@@ -10,7 +10,8 @@ import SwiftUI
 /// Billie Chat X for Mac: the chat header's buttons, like Billie Chat for Mac: search this chat, call (1:1 chats),
 /// threads, media, a few members with the count, and chat details.
 struct BillieMacRoomHeaderButtons: View {
-    let context: RoomScreenViewModel.Context
+    // Observed: the member avatars arrive after the chat opens.
+    @ObservedObject var context: RoomScreenViewModel.Context
 
     var body: some View {
         HStack(spacing: 2) {
@@ -29,9 +30,10 @@ struct BillieMacRoomHeaderButtons: View {
         }
     }
 
+    // Not a Button: in the Mac toolbar a button becomes a native bar item that keeps only its text,
+    // so the avatars never drew.
     private var members: some View {
-        Button { context.send(viewAction: .displayRoomMembers) } label: {
-            HStack(spacing: 6) {
+        HStack(spacing: 6) {
                 HStack(spacing: -8) {
                     ForEach(context.viewState.billieMemberAvatars, id: \.id) { member in
                         LoadableAvatarImage(url: member.avatarURL,
@@ -49,9 +51,12 @@ struct BillieMacRoomHeaderButtons: View {
             .padding(.horizontal, 6)
             .frame(height: 36)
             .contentShape(Rectangle())
-        }
-        .buttonStyle(.borderless)
-        .accessibilityLabel("\(context.viewState.billieJoinedMembersCount) members")
+            .onTapGesture { context.send(viewAction: .displayRoomMembers) }
+            .help("Members")
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("\(context.viewState.billieJoinedMembersCount) members")
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAction { context.send(viewAction: .displayRoomMembers) }
     }
 
     private func button(_ icon: KeyPath<CompoundIcons, Image>, label: String, action: @escaping () -> Void) -> some View {

@@ -62,7 +62,10 @@ struct HomeScreen: View {
                 isPresentingInbox = true
             }
             .onChange(of: context.viewState.selectedRoomID, initial: true) {
-                if ProcessInfo.processInfo.isRunningOnMac { BillieMacRail.shared.selectedRoomID = context.viewState.selectedRoomID }
+                if ProcessInfo.processInfo.isRunningOnMac { BillieMacRail.shared.rememberSelectedRoom(context.viewState.selectedRoomID) }
+            }
+            .onChange(of: BillieMacRail.shared.selectedSpaceID) {
+                if ProcessInfo.processInfo.isRunningOnMac { BillieMacRail.shared.restoreRoomForCurrentScope() }
             }
             .onAppear { context.send(viewAction: .screenAppeared) }
             .onChange(of: context.viewState.visibleRooms, initial: true) { updateMacRail() }

@@ -43,6 +43,8 @@ class SpaceFlowCoordinator: FlowCoordinatorProtocol {
     private var roomFlowCoordinator: RoomFlowCoordinator?
     private var membersFlowCoordinator: RoomMembersFlowCoordinator?
     private var settingsFlowCoordinator: SpaceSettingsFlowCoordinator?
+    /// Billie Chat X: the flow was started just to show the space's settings.
+    private var billieOpenedForSettings = false
     private var rolesAndPermissionsFlowCoordinator: RoomRolesAndPermissionsFlowCoordinator?
     // periphery:ignore - retaining purpose
     private var createChildRoomFlowCoordinator: StartChatFlowCoordinator?
@@ -146,6 +148,7 @@ class SpaceFlowCoordinator: FlowCoordinatorProtocol {
     private func openSettingsIfRequested() {
         let spaceID = entryPoint.spaceID
         guard BillieSpaceSettings.takeRequest(for: spaceID) else { return }
+        billieOpenedForSettings = true
         Task {
             guard case .joined(let roomProxy) = await flowParameters.userSession.clientProxy.roomForIdentifier(spaceID),
                   stateMachine.state == .space else { return } // The user may have moved on while the room loaded.
@@ -326,6 +329,11 @@ class SpaceFlowCoordinator: FlowCoordinatorProtocol {
                 startSettingsFlow(roomProxy: roomProxy)
             case (.settingsFlow, .stopSettingsFlow, .space):
                 settingsFlowCoordinator = nil
+                // Billie Chat X: opened only for its settings (the space name), so go back to the lobby.
+                if billieOpenedForSettings {
+                    billieOpenedForSettings = false
+                    actionsSubject.send(.finished)
+                }
                 
             case (.space, .startRolesAndPermissionsFlow, .rolesAndPermissionsFlow):
                 guard let roomProxy = context.userInfo as? JoinedRoomProxyProtocol else { return }

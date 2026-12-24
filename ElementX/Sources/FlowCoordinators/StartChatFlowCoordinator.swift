@@ -28,6 +28,8 @@ enum StartChatFlowCoordinatorEntryPoint {
     /// Billie Chat X: straight to Create room, with no space chosen (the Mac rail's + menu).
     case createRoom
     case createRoomInSpace(SpaceServiceRoom)
+    /// Billie Chat X: a new space inside an existing one (the space lobby's Add Space).
+    case createSpaceInSpace(SpaceServiceRoom)
 }
 
 class StartChatFlowCoordinator: FlowCoordinatorProtocol {
@@ -107,6 +109,8 @@ class StartChatFlowCoordinator: FlowCoordinatorProtocol {
             stateMachine.tryEvent(.createRoom(isSpace: false))
         case .createRoomInSpace(let space):
             stateMachine.tryEvent(.createRoom(isSpace: false), userInfo: space)
+        case .createSpaceInSpace(let space):
+            stateMachine.tryEvent(.createRoom(isSpace: true), userInfo: space)
         }
     }
     
@@ -140,8 +144,12 @@ class StartChatFlowCoordinator: FlowCoordinatorProtocol {
         stateMachine.addRoutes(event: .start, transitions: [.initial => .startChat]) { [weak self] _ in
             self?.presentStartChatScreen()
         }
-        stateMachine.addRoutes(event: .createRoom(isSpace: true), transitions: [.initial => .createRoom]) { [weak self] _ in
-            self?.presentCreateRoomScreen(isSpace: true, spaceSelectionMode: .none, isRoot: true)
+        stateMachine.addRoutes(event: .createRoom(isSpace: true), transitions: [.initial => .createRoom]) { [weak self] context in
+            // Billie Chat X: a parent space comes with the .createSpaceInSpace entry point.
+            let parent = context.userInfo as? SpaceServiceRoom
+            self?.presentCreateRoomScreen(isSpace: true,
+                                          spaceSelectionMode: parent.map { .editableSpacesList(preSelectedSpace: $0) } ?? .none,
+                                          isRoot: true)
         }
         stateMachine.addRoutes(event: .createRoom(isSpace: false), transitions: [.initial => .createRoom]) { [weak self] context in
             guard context.fromState == .initial else { return } // Required check because the event is used in another route.

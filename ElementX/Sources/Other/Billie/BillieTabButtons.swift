@@ -37,7 +37,7 @@ struct BillieTabButtons: View {
     var onNew: (() -> Void)?
 
     var body: some View {
-        HStack(spacing: 0) {
+        HStack(spacing: BillieMacLayout.isMac ? 8 : 0) {
             button(\.search, label: L10n.actionSearch, isSelected: current == .search) {
                 if current != .search { BillieTabSwitcher.select(.search) }
             }
@@ -51,9 +51,17 @@ struct BillieTabButtons: View {
     private func button(_ icon: KeyPath<CompoundIcons, Image>, label: String, isSelected: Bool = false, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             // The Mac draws the app at 77%, so its icons are larger to look like Billie Chat's.
-            CompoundIcon(icon, size: BillieMacLayout.isMac ? .custom(BillieMacLayout.toolbarIconSize) : .medium, relativeTo: .compound.bodyLG)
+            CompoundIcon(icon, size: BillieMacLayout.isMac ? .custom(22) : .medium, relativeTo: .compound.bodyLG)
                 .foregroundStyle(isSelected ? Color.compound.iconAccentPrimary : .compound.iconPrimary)
-                .frame(width: BillieMacLayout.isMac ? 42 : 34, height: BillieMacLayout.isMac ? 42 : 36)
+                .frame(width: BillieMacLayout.isMac ? 38 : 34, height: BillieMacLayout.isMac ? 34 : 36)
+                // Billie Chat X for Mac: a rounded outline like the filter pills (user's request).
+                .overlay {
+                    if BillieMacLayout.isMac {
+                        RoundedRectangle(cornerRadius: 10)
+                            .inset(by: 0.5)
+                            .stroke(Color.compound.borderInteractiveSecondary)
+                    }
+                }
                 .contentShape(Rectangle())
         }
         .buttonStyle(.borderless)
@@ -73,9 +81,14 @@ struct BillieScreenHeader<Avatar: View, Buttons: View>: View {
     let buttons: Buttons
 
     var body: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: BillieMacLayout.isMac ? 8 : 10) {
             avatar
             titleView
+            // Billie Chat X for Mac: a small Lobby pill after the Chats pill (and a space's name); the Spaces list
+            // always shows its lobby, so it has none.
+            if ProcessInfo.processInfo.isRunningOnMac, tab == .chats {
+                BillieLobbyPill()
+            }
             Spacer(minLength: 8)
             buttons
         }
@@ -119,14 +132,21 @@ struct BillieScreenHeader<Avatar: View, Buttons: View>: View {
                             .foregroundStyle(.compound.iconAccentPrimary)
                             .padding(.trailing, 2)
                     }
-                    titleText
+                    if ProcessInfo.processInfo.isRunningOnMac {
+                        Text(title)
+                            .font(.compound.bodyMD)
+                            .foregroundStyle(.compound.textPrimary)
+                    } else {
+                        titleText
+                    }
                     CompoundIcon(\.chevronDown, size: .xSmall, relativeTo: .compound.bodyMD)
                         .foregroundStyle(.compound.iconSecondary)
                 }
                 .padding(.leading, 12)
                 .padding(.trailing, 8)
-                .padding(.vertical, 5)
+                .padding(.vertical, ProcessInfo.processInfo.isRunningOnMac ? 7 : 5)
                 .background(Capsule().fill(Color.compound.bgSubtleSecondary))
+                .billiePillOutline()
                 .contentShape(Capsule())
             }
             .buttonStyle(.plain)
@@ -160,5 +180,58 @@ enum BillieSpaceSettings {
         guard pendingSpaceID == spaceID else { return false }
         pendingSpaceID = nil
         return true
+    }
+}
+
+/// Billie Chat X: opens a room's details and then its invite screen (the space lobby's Invite).
+enum BillieRoomInvite {
+    private static var pendingRoomID: String?
+    
+    static func open(roomID: String) {
+        pendingRoomID = roomID
+        BillieRouter.open(.roomDetails(roomID: roomID))
+    }
+    
+    /// Whether an invite was asked for this room; clears the request.
+    static func takeRequest(for roomID: String) -> Bool {
+        guard pendingRoomID == roomID else { return false }
+        pendingRoomID = nil
+        return true
+    }
+}
+
+/// Billie Chat X for Mac: shows the lobby beside the chat list (closes the open chat or space).
+struct BillieLobbyPill: View {
+    var body: some View {
+        Button {
+            NotificationCenter.default.post(name: BillieLobbyAction.goToLobby, object: "chats")
+        } label: {
+            HStack(spacing: 4) {
+                CompoundIcon(\.home, size: .xSmall, relativeTo: .compound.bodyMD)
+                    .foregroundStyle(.compound.iconAccentPrimary)
+                Text("Lobby")
+                    .font(.compound.bodyMD)
+                    .foregroundStyle(.compound.textPrimary)
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 7)
+            .background(Capsule().fill(Color.compound.bgSubtleSecondary))
+            .billiePillOutline()
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .help("Go to Lobby")
+    }
+}
+
+private extension View {
+    /// The filter pills' thin outline, on the Mac header pills.
+    @ViewBuilder
+    func billiePillOutline() -> some View {
+        if ProcessInfo.processInfo.isRunningOnMac {
+            overlay(Capsule().inset(by: 0.5).stroke(Color.compound.borderInteractiveSecondary))
+        } else {
+            self
+        }
     }
 }

@@ -342,6 +342,21 @@ class ChatsTabFlowCoordinator: FlowCoordinatorProtocol {
                 }
             }
             .store(in: &cancellables)
+        for (name, isSpace) in [(BillieLobbyAction.addRoomToSpace, false), (BillieLobbyAction.addSpaceToSpace, true)] {
+            NotificationCenter.default.publisher(for: name)
+                .compactMap(BillieLobbyAction.spaceID(from:))
+                .receive(on: DispatchQueue.main)
+                .sink { [weak self] spaceID in
+                    guard let self else { return }
+                    Task {
+                        guard case .success(.some(let space)) = await self.userSession.clientProxy.spaceService.spaceForIdentifier(spaceID: spaceID),
+                              case .roomList = self.stateMachine.state else { return }
+                        self.billieStartChatEntryPoint = isSpace ? .createSpaceInSpace(space) : .createRoomInSpace(space)
+                        self.stateMachine.processEvent(.startStartChatFlow)
+                    }
+                }
+                .store(in: &cancellables)
+        }
         NotificationCenter.default.publisher(for: BillieLobbyAction.createRoom)
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in

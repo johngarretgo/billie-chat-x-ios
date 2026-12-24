@@ -96,7 +96,10 @@ enum UserAvatarSizeOnScreen {
     
     var value: CGFloat {
         switch self {
-        case .readReceipt, .settingsOtherAccountsStack:
+        case .readReceipt:
+            // Billie Chat X for Mac: Billie Chat's larger Seen-by avatars.
+            ProcessInfo.processInfo.isRunningOnMac ? 22 : 16
+        case .settingsOtherAccountsStack:
             16
         case .spaceHeader:
             20

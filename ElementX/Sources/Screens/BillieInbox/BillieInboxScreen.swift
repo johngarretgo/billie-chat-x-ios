@@ -195,7 +195,8 @@ final class BillieMentions {
         items = loaded
     }
 
-    private static func body(of event: TimelineEvent) -> String? {
+    /// The text shown for a decrypted message: its body, or the kind of attachment.
+    static func body(of event: TimelineEvent) -> String? {
         guard case let .messageLike(content) = try? event.content(),
               case let .roomMessage(messageType, _) = content else { return nil }
         return switch messageType {

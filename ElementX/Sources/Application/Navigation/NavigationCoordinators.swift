@@ -475,6 +475,8 @@ private struct NavigationSplitCoordinatorView: View {
             }
             .environment(\.isInSidebar, true)
             .toolbar(removing: .sidebarToggle)
+            // Billie Chat X for Mac: wide enough to show every filter pill, through Muted (user's request).
+            .billieMacChatListWidth()
             // The tab rail's background tracks the detail module, so exclude the sidebar's background value.
             .transformPreference(CompoundBackgroundPreferenceKey.self) { $0 = nil }
             .overlay(alignment: .trailing) { NavigationSidebarDivider() }
@@ -851,4 +853,16 @@ private struct NavigationStackCoordinatorView: View {
 @MainActor
 func billieDismissKeyboard() {
     UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+}
+
+private extension View {
+    /// Billie Chat X for Mac: the chat list column's width; elsewhere the system's.
+    @ViewBuilder
+    func billieMacChatListWidth() -> some View {
+        if ProcessInfo.processInfo.isRunningOnMac {
+            navigationSplitViewColumnWidth(min: 320, ideal: 470, max: 640)
+        } else {
+            self
+        }
+    }
 }

@@ -18,8 +18,23 @@ struct ReactionsSummaryView: View {
         reactions.first { $0.key == selectedReactionKey }
     }
     
+    @Environment(\.dismiss) private var dismiss
+    
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
+            // Billie Chat X for Mac: Billie Chat's "Reacted with" title and a close button.
+            if ProcessInfo.processInfo.isRunningOnMac {
+                HStack {
+                    Text("Reacted with \(selectedReaction?.displayKey ?? selectedReactionKey)")
+                        .font(.compound.bodyLGSemibold)
+                        .foregroundStyle(.compound.textPrimary)
+                        .lineLimit(1)
+                    Spacer()
+                    BillieSheetCloseButton { dismiss() }
+                }
+                .padding(.horizontal, 20)
+                .padding(.top, 20)
+            }
             reactionButtons
             sendersList
         }

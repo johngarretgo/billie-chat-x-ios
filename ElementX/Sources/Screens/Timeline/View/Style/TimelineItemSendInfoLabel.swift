@@ -14,10 +14,12 @@ extension View {
     func timelineItemSendInfo(timelineItem: EventBasedTimelineItemProtocol,
                               adjustedDeliveryStatus: TimelineItemDeliveryStatus?,
                               hasContentScanningFailure: Bool = false,
+                              omitsTime: Bool = false,
                               context: TimelineViewModel.Context) -> some View {
         modifier(TimelineItemSendInfoModifier(sendInfo: .init(timelineItem: timelineItem,
                                                               adjustedDeliveryStatus: adjustedDeliveryStatus,
-                                                              hasContentScanningFailure: hasContentScanningFailure),
+                                                              hasContentScanningFailure: hasContentScanningFailure,
+                                                              omitsTime: omitsTime),
                                               // A gallery announces this when entering it instead.
                                               isAccessibilityHidden: timelineItem is GalleryRoomTimelineItem,
                                               context: context))
@@ -83,6 +85,15 @@ private struct TimelineItemSendInfoLabel: View {
     }
     
     var body: some View {
+        if sendInfo.localizedString.isEmpty, statusIcon == nil {
+            EmptyView() // Billie Chat X for Mac: the time is shown elsewhere.
+        } else {
+            label
+        }
+    }
+    
+    @ViewBuilder
+    private var label: some View {
         switch sendInfo.layoutType {
         case .overlay(capsuleStyle: true):
             content
@@ -158,9 +169,11 @@ private struct TimelineItemSendInfo {
 private extension TimelineItemSendInfo {
     init(timelineItem: EventBasedTimelineItemProtocol,
          adjustedDeliveryStatus: TimelineItemDeliveryStatus?,
-         hasContentScanningFailure: Bool = false) {
+         hasContentScanningFailure: Bool = false,
+         omitsTime: Bool = false) {
         itemID = timelineItem.id
-        localizedString = timelineItem.localizedSendInfo
+        // Billie Chat X for Mac: the time is shown beside the sender's name (or on hover), so only "(edited)" stays.
+        localizedString = omitsTime ? (timelineItem.properties.isEdited ? L10n.commonEditedSuffix : "") : timelineItem.localizedSendInfo
         
         status = if case .sendingFailed = adjustedDeliveryStatus {
             .sendingFailed

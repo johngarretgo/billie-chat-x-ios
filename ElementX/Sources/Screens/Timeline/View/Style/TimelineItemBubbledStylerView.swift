@@ -83,7 +83,7 @@ struct TimelineItemBubbledStylerView<Content: View>: View {
                 bubble
             }
         }
-        .padding(EdgeInsets(top: BillieMacLayout.spacing(1), leading: 8, bottom: BillieMacLayout.spacing(1), trailing: 8))
+        .padding(EdgeInsets(top: BillieMacLayout.isMac ? 3 : 1, leading: 8, bottom: BillieMacLayout.isMac ? 3 : 1, trailing: 8))
         .background(isHovered && showsHoverToolbar ? Color.compound.bgSubtleSecondary.opacity(0.6) : .clear)
         .overlay(alignment: .topTrailing) {
             if isHovered, showsHoverToolbar {
@@ -99,6 +99,14 @@ struct TimelineItemBubbledStylerView<Content: View>: View {
         .overlay { selectionOverlay }
         .animation(.elementDefault.disabledDuringTests(), value: isMessageSelectionActive)
         .onPreferenceChange(ContentScanningFailurePreferenceKey.self) { contentScanningFailure = $0 }
+    }
+    
+    /// The message's time; hovering shows the full date and time.
+    private func billieTimeLabel(font: Font) -> some View {
+        Text(timelineItem.timestamp.formattedTime())
+            .font(font)
+            .foregroundStyle(.compound.textSecondary)
+            .help(timelineItem.timestamp.formatted(date: .complete, time: .shortened))
     }
     
     private var showsHoverToolbar: Bool {
@@ -175,6 +183,14 @@ struct TimelineItemBubbledStylerView<Content: View>: View {
             } else {
                 Color.clear
                     .frame(width: BillieMacLayout.isMac ? BillieMacLayout.messageAvatarSize : compactAvatarWidth, height: 1)
+                    // Billie Chat X for Mac: follow-on messages show their time in the gutter on hover, as in Billie Chat.
+                    .overlay(alignment: .top) {
+                        if BillieMacLayout.isMac, isHovered {
+                            billieTimeLabel(font: .compound.bodyXS)
+                                .fixedSize()
+                                .padding(.top, 3)
+                        }
+                    }
             }
             
             VStack(alignment: .leading, spacing: 2) {
@@ -202,6 +218,11 @@ struct TimelineItemBubbledStylerView<Content: View>: View {
             if let statusEmoji = timelineItem.sender.status.displayed?.emoji {
                 Text(String(statusEmoji))
                     .font(BillieMacLayout.isMac ? .compound.bodyLGSemibold : .compound.bodyMDSemibold)
+            }
+            // Billie Chat X for Mac: the time sits beside the name, as in Billie Chat.
+            if BillieMacLayout.isMac {
+                billieTimeLabel(font: .compound.bodySM)
+                    .padding(.leading, 2)
             }
         }
         .lineLimit(1)
@@ -387,6 +408,7 @@ struct TimelineItemBubbledStylerView<Content: View>: View {
             .timelineItemSendInfo(timelineItem: timelineItem,
                                   adjustedDeliveryStatus: adjustedDeliveryStatus,
                                   hasContentScanningFailure: hasContentScanningFailure,
+                                  omitsTime: BillieMacLayout.isMac && isCompact,
                                   context: context)
             .billieMessageBackground(isCompactUnclipped: isCompact && !hasContentScanningFailure && timelineItem.compactBackgroundColor == nil,
                                      compactInsets: timelineItem.compactInsets) {

@@ -13,6 +13,9 @@ struct BookmarksScreen: View {
     @Environment(\.dismiss) private var dismiss
     
     private let store = BookmarkStore.shared
+    /// Text of bookmarked messages from encrypted chats (saved without a preview), decrypted on this device.
+    @State private var decryptedBodies: [String: String] = [:]
+    @State private var undecryptable: Set<String> = []
     /// Shown inside the Inbox rather than as its own sheet.
     var isEmbedded = false
     
@@ -72,6 +75,7 @@ struct BookmarksScreen: View {
                 }
             }
             .listStyle(.plain)
+            .task(id: store.bookmarks.map(\.id)) { await decryptPreviews() }
         }
     }
     
@@ -93,12 +97,26 @@ struct BookmarksScreen: View {
                     .foregroundStyle(.compound.textSecondary)
                     .lineLimit(1)
             }
-            Text(bookmark.body_preview ?? "Encrypted message — open to read")
+            let body = bookmark.body_preview ?? decryptedBodies[bookmark.id]
+            Text(body ?? (undecryptable.contains(bookmark.id) ? "Encrypted message — open to read" : "Decrypting…"))
                 .font(.compound.bodyMD)
-                .foregroundStyle(bookmark.body_preview == nil ? .compound.textSecondary : .compound.textPrimary)
+                .foregroundStyle(body == nil ? .compound.textSecondary : .compound.textPrimary)
                 .lineLimit(3)
         }
         .padding(.vertical, 4)
+    }
+    
+    private func decryptPreviews() async {
+        for bookmark in store.bookmarks where bookmark.body_preview == nil && decryptedBodies[bookmark.id] == nil {
+            guard !Task.isCancelled else { return }
+            if let roomProxy = await BillieAccount.shared.room(bookmark.room_id),
+               case let .success(event) = await roomProxy.loadOrFetchEventDetails(for: bookmark.event_id),
+               let body = BillieMentions.body(of: event) {
+                decryptedBodies[bookmark.id] = body
+            } else {
+                undecryptable.insert(bookmark.id)
+            }
+        }
     }
     
     private func open(_ bookmark: BookmarkStore.Bookmark) {
