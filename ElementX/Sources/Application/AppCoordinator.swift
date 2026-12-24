@@ -919,7 +919,7 @@ class AppCoordinator: AppCoordinatorProtocol, NotificationManagerDelegate, Secur
         // SQLite stores in the App Group, which iOS punishes with a 0xdead10cc kill. Pause early instead, give
         // in-flight writes a moment to finish, then end the task ourselves.
         // Not on a Mac (the iPhone app on Apple silicon): a hidden window would stop syncing.
-        guard !ProcessInfo.processInfo.isRunningOnMac else { return }
+        guard !ProcessInfo.processInfo.isiOSAppOnMac else { return }
         let pauseAfter = max(1, min(20, UIApplication.shared.backgroundTimeRemaining - 10))
         billieEarlyPauseTask?.cancel()
         billieEarlyPauseTask = Task { @MainActor [weak self] in
