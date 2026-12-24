@@ -25,6 +25,12 @@ final class BillieActiveThreads {
     private var loadedAt: [String: Date] = [:]
     private static let maxPages = 5
 
+    /// Forgets the previous account's threads.
+    func reset() {
+        threads.removeAll()
+        loadedAt.removeAll()
+    }
+
     /// Refreshes the threads of chats with a message in the last 2 days (at most every 2 minutes per chat).
     func refresh(rooms: [(id: String, lastMessageDate: Date?)]) async {
         let cutoff = Date.now.addingTimeInterval(-Self.window)

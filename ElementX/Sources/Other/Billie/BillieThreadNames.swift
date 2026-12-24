@@ -17,6 +17,12 @@ final class BillieThreadNames {
     private(set) var names: [String: [String: String]] = [:]
     private var loadedAt: [String: Date] = [:]
 
+    /// Forgets the previous account's names.
+    func reset() {
+        names.removeAll()
+        loadedAt.removeAll()
+    }
+
     func name(roomID: String, threadRootID: String) -> String? {
         names[roomID]?[threadRootID]
     }
