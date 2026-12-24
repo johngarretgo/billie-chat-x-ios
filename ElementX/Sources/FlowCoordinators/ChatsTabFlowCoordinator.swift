@@ -333,8 +333,13 @@ class ChatsTabFlowCoordinator: FlowCoordinatorProtocol {
             .filter { $0.object as? String == "chats" }
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in
-                guard let self, case .roomList = stateMachine.state else { return }
-                stateMachine.processEvent(.deselectRoom)
+                // Close what the detail column shows; other states would hit the error handler.
+                guard let self, case .roomList(let detailState) = stateMachine.state else { return }
+                switch detailState {
+                case .room: stateMachine.processEvent(.deselectRoom)
+                case .space: stateMachine.processEvent(.finishedSpaceFlow)
+                case nil: break
+                }
             }
             .store(in: &cancellables)
         NotificationCenter.default.publisher(for: BillieLobbyAction.createRoom)

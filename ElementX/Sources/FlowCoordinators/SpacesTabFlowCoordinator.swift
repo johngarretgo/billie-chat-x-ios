@@ -80,7 +80,11 @@ class SpacesTabFlowCoordinator: FlowCoordinatorProtocol {
         NotificationCenter.default.publisher(for: BillieLobbyAction.goToLobby)
             .filter { $0.object as? String == "spaces" }
             .receive(on: DispatchQueue.main)
-            .sink { [weak self] _ in self?.stateMachine.tryEvent(.deselectSpace) }
+            .sink { [weak self] _ in
+                // Only a selected space can be closed; any other state would hit the error handler.
+                guard let self, case .spacesScreen(.some) = stateMachine.state else { return }
+                stateMachine.tryEvent(.deselectSpace)
+            }
             .store(in: &cancellables)
     }
     

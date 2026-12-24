@@ -32,9 +32,6 @@ struct SpacesScreen: View {
         } else {
             ScrollView {
                 LazyVStack(spacing: 0) {
-                    if ProcessInfo.processInfo.isRunningOnMac {
-                        BillieGoToLobbyButton(tab: .spaces)
-                    }
                     header
                     spaces
                 }

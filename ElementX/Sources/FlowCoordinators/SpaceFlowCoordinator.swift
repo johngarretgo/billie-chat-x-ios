@@ -147,7 +147,8 @@ class SpaceFlowCoordinator: FlowCoordinatorProtocol {
         let spaceID = entryPoint.spaceID
         guard BillieSpaceSettings.takeRequest(for: spaceID) else { return }
         Task {
-            guard case .joined(let roomProxy) = await flowParameters.userSession.clientProxy.roomForIdentifier(spaceID) else { return }
+            guard case .joined(let roomProxy) = await flowParameters.userSession.clientProxy.roomForIdentifier(spaceID),
+                  stateMachine.state == .space else { return } // The user may have moved on while the room loaded.
             stateMachine.tryEvent(.startSettingsFlow, userInfo: roomProxy)
         }
     }
