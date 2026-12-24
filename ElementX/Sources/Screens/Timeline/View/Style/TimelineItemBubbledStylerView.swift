@@ -25,6 +25,8 @@ struct TimelineItemBubbledStylerView<Content: View>: View {
     /// Whether the item's media failed content scanning, in which case the whole bubble adopts
     /// the critical styling. Reported by the item's `ContentScanningView` through the preference key.
     @State private var contentScanningFailure: ContentScanningFailure?
+    /// Billie Chat X for Mac: the pointer is over this message, so its hover toolbar shows.
+    @State private var isHovered = false
     
     private var hasContentScanningFailure: Bool {
         contentScanningFailure != nil
@@ -82,9 +84,25 @@ struct TimelineItemBubbledStylerView<Content: View>: View {
             }
         }
         .padding(EdgeInsets(top: BillieMacLayout.spacing(1), leading: 8, bottom: BillieMacLayout.spacing(1), trailing: 8))
+        .background(isHovered && showsHoverToolbar ? Color.compound.bgSubtleSecondary.opacity(0.6) : .clear)
+        .overlay(alignment: .topTrailing) {
+            if isHovered, showsHoverToolbar {
+                BillieMessageHoverToolbar(timelineItem: timelineItem, isInThread: context.viewState.timelineKind.isThread)
+                    .padding(.trailing, 20)
+                    .offset(y: -6)
+            }
+        }
+        .onHover { hovering in
+            guard BillieMacLayout.isMac else { return }
+            isHovered = hovering
+        }
         .overlay { selectionOverlay }
         .animation(.elementDefault.disabledDuringTests(), value: isMessageSelectionActive)
         .onPreferenceChange(ContentScanningFailurePreferenceKey.self) { contentScanningFailure = $0 }
+    }
+    
+    private var showsHoverToolbar: Bool {
+        BillieMacLayout.isMac && !isMessageSelectionActive && timelineItem.isReactable
     }
     
     private var selectionIndicator: some View {
@@ -146,7 +164,8 @@ struct TimelineItemBubbledStylerView<Content: View>: View {
     
     /// Billie Chat X compact row: avatar beside the first message of a group, the name above it, no bubbles.
     private var compactRow: some View {
-        HStack(alignment: .top, spacing: 10) {
+        // Billie Chat X for Mac: Billie Chat's roomier layout (bigger avatar, wider gutter, more space between senders).
+        HStack(alignment: .top, spacing: BillieMacLayout.isMac ? 14 : 10) {
             if shouldShowSenderDetails {
                 TimelineSenderAvatarView(timelineItem: timelineItem)
                     .accessibilityHidden(true)
@@ -155,7 +174,7 @@ struct TimelineItemBubbledStylerView<Content: View>: View {
                     }
             } else {
                 Color.clear
-                    .frame(width: compactAvatarWidth, height: 1)
+                    .frame(width: BillieMacLayout.isMac ? BillieMacLayout.messageAvatarSize : compactAvatarWidth, height: 1)
             }
             
             VStack(alignment: .leading, spacing: 2) {
@@ -171,18 +190,18 @@ struct TimelineItemBubbledStylerView<Content: View>: View {
                 }
             }
         }
-        .padding(.horizontal, bubbleHorizontalPadding)
-        .padding(.top, shouldShowSenderDetails ? BillieMacLayout.spacing(10) : 0)
+        .padding(.horizontal, BillieMacLayout.isMac ? 16 : bubbleHorizontalPadding)
+        .padding(.top, shouldShowSenderDetails ? (BillieMacLayout.isMac ? 20 : 10) : 0)
     }
     
     private var compactHeader: some View {
         HStack(spacing: 6) {
             Text(timelineItem.sender.displayName ?? timelineItem.sender.id)
-                .font(.compound.bodyMDSemibold)
+                .font(BillieMacLayout.isMac ? .compound.bodyLGSemibold : .compound.bodyMDSemibold)
                 .foregroundStyle(.compound.decorativeColor(for: timelineItem.sender.id).text)
             if let statusEmoji = timelineItem.sender.status.displayed?.emoji {
                 Text(String(statusEmoji))
-                    .font(.compound.bodyMDSemibold)
+                    .font(BillieMacLayout.isMac ? .compound.bodyLGSemibold : .compound.bodyMDSemibold)
             }
         }
         .lineLimit(1)
@@ -313,7 +332,8 @@ struct TimelineItemBubbledStylerView<Content: View>: View {
             .billieCompactHitArea(isCompact)
             // Billie Chat X: double-tap a message to react with a thumbs up; again to remove it.
             .onTapGesture(count: 2) {
-                guard !isMessageSelectionActive, timelineItem.isReactable else { return }
+                // On the Mac the hover toolbar's quick reacts replace double-click (user's choice).
+                guard !BillieMacLayout.isMac, !isMessageSelectionActive, timelineItem.isReactable else { return }
                 context.send(viewAction: .toggleReaction(key: "👍", itemID: timelineItem.id))
             }
             .onTapGesture {

@@ -163,6 +163,7 @@ build_composer() {
         -output "$out" >/dev/null
     local_package "$WORK/src/matrix-rich-text-editor-swift" "$WORK/pkgs/matrix-rich-text-editor-swift" "$out" WysiwygComposerFFI
     echo "$version" > "$WORK/pkgs/matrix-rich-text-editor-swift/.billie-version"
+    python3 "$HERE/patch-rich-text-font.py" "$WORK/pkgs/matrix-rich-text-editor-swift" || die "composer font patch failed"
 }
 
 # ---------------------------------------------------------------- YbridOpus

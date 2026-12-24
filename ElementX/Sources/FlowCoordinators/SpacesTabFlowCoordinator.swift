@@ -75,6 +75,13 @@ class SpacesTabFlowCoordinator: FlowCoordinatorProtocol {
         
         stateMachine = .init(state: .initial)
         configureStateMachine()
+        
+        // Billie Chat X for Mac: "Go to Lobby" closes the open space so the Spaces lobby shows.
+        NotificationCenter.default.publisher(for: BillieLobbyAction.goToLobby)
+            .filter { $0.object as? String == "spaces" }
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in self?.stateMachine.tryEvent(.deselectSpace) }
+            .store(in: &cancellables)
     }
     
     func start(animated: Bool) {

@@ -173,7 +173,8 @@ class UserSessionFlowCoordinator: FlowCoordinatorProtocol {
         case .authentication, .accountProvisioningLink, .oAuthCallback:
             break // We always ignore these flows when logged in.
         case .settings, .chatBackupSettings:
-            if ProcessInfo.processInfo.isRunningOnMac, flowParameters.windowManager.secondaryWindowsEnabled {
+            // Billie Chat X for Mac: Settings is a sheet in the main window, not a window of its own (user's request).
+            if ProcessInfo.processInfo.isRunningOnMac, flowParameters.windowManager.secondaryWindowsEnabled, !Self.billieSettingsInMainWindow {
                 startSettingsFlow(detached: true)
             } else {
                 if stateMachine.state != .settingsScreen {
@@ -423,6 +424,8 @@ class UserSessionFlowCoordinator: FlowCoordinatorProtocol {
     }
     
     // MARK: - Settings
+    
+    private static let billieSettingsInMainWindow = true
     
     private func startSettingsFlow(detached: Bool) {
         let navigationStackCoordinator = NavigationStackCoordinator()

@@ -25,6 +25,8 @@ enum StartChatFlowCoordinatorAction {
 enum StartChatFlowCoordinatorEntryPoint {
     case startChat
     case createSpace
+    /// Billie Chat X: straight to Create room, with no space chosen (the Mac rail's + menu).
+    case createRoom
     case createRoomInSpace(SpaceServiceRoom)
 }
 
@@ -101,6 +103,8 @@ class StartChatFlowCoordinator: FlowCoordinatorProtocol {
             stateMachine.tryEvent(.start)
         case .createSpace:
             stateMachine.tryEvent(.createRoom(isSpace: true))
+        case .createRoom:
+            stateMachine.tryEvent(.createRoom(isSpace: false))
         case .createRoomInSpace(let space):
             stateMachine.tryEvent(.createRoom(isSpace: false), userInfo: space)
         }
@@ -141,9 +145,8 @@ class StartChatFlowCoordinator: FlowCoordinatorProtocol {
         }
         stateMachine.addRoutes(event: .createRoom(isSpace: false), transitions: [.initial => .createRoom]) { [weak self] context in
             guard context.fromState == .initial else { return } // Required check because the event is used in another route.
-            guard let space = context.userInfo as? SpaceServiceRoom else {
-                fatalError("This transition only supports creating a room in a pre-selected space.")
-            }
+            // No space: the .createRoom entry point.
+            let space = context.userInfo as? SpaceServiceRoom
             self?.presentCreateRoomScreen(isSpace: false, spaceSelectionMode: .editableSpacesList(preSelectedSpace: space), isRoot: true)
         }
         

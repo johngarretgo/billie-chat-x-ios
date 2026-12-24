@@ -84,15 +84,37 @@ struct ComposerToolbar: View {
         }
         .disabled(!context.viewState.canSend)
         .alert(item: $context.alertInfo)
-        .sheet(item: $billieExpressionTab) { tab in
-            BillieExpressionSheet(tab: tab,
-                                  emojiProvider: context.viewState.billieEmojiProvider,
-                                  imagePackProvider: context.viewState.billieImagePackProvider,
-                                  mediaProvider: context.mediaProvider,
-                                  onInsertText: { context.send(viewAction: .insertText($0)) },
-                                  onSendSticker: { context.send(viewAction: .sendBillieSticker($0)) },
-                                  onSendGIF: { context.send(viewAction: .sendGIF($0)) })
+        // Billie Chat X for Mac: the picker is a panel above the message bar, like Billie Chat's, so typing goes on.
+        .overlay(alignment: .bottomTrailing) {
+            if isMac, let tab = billieExpressionTab {
+                expressionPicker(tab: tab, isPanel: true)
+                    .frame(width: 420, height: 500)
+                    .clipShape(RoundedRectangle(cornerRadius: 16))
+                    .overlay(RoundedRectangle(cornerRadius: 16).stroke(Color.compound.borderInteractiveSecondary, lineWidth: 1))
+                    .shadow(color: .black.opacity(0.12), radius: 16, y: 6)
+                    .padding(.trailing, 12)
+                    .offset(y: -frame.height - 6)
+                    .transition(.opacity)
+            }
         }
+        .sheet(item: isMac ? .constant(nil) : $billieExpressionTab) { tab in
+            expressionPicker(tab: tab, isPanel: false)
+        }
+    }
+    
+    private var isMac: Bool { ProcessInfo.processInfo.isRunningOnMac }
+    
+    private func expressionPicker(tab: BillieExpressionTab, isPanel: Bool) -> some View {
+        BillieExpressionSheet(tab: tab,
+                              emojiProvider: context.viewState.billieEmojiProvider,
+                              imagePackProvider: context.viewState.billieImagePackProvider,
+                              mediaProvider: context.mediaProvider,
+                              isPanel: isPanel,
+                              onInsertText: { context.send(viewAction: .insertText($0)) },
+                              onInsertCustomEmoji: { context.send(viewAction: .insertCustomEmoji($0)) },
+                              onSendSticker: { context.send(viewAction: .sendBillieSticker($0)) },
+                              onSendGIF: { context.send(viewAction: .sendGIF($0)) },
+                              onClose: isPanel ? { billieExpressionTab = nil } : nil)
     }
     
     private var suggestionView: some View {
@@ -159,8 +181,13 @@ struct ComposerToolbar: View {
                     .overlay(alignment: .bottomTrailing) {
                         if showsEmojiInsideComposer {
                             Button {
-                                context.composerFocused = false
-                                billieExpressionTab = .emoji
+                                if isMac {
+                                    // The Mac panel leaves the message bar focused and toggles.
+                                    billieExpressionTab = billieExpressionTab == nil ? .emoji : nil
+                                } else {
+                                    context.composerFocused = false
+                                    billieExpressionTab = .emoji
+                                }
                             } label: {
                                 CompoundIcon(\.reaction, size: .medium, relativeTo: .compound.headingLG)
                                     .foregroundStyle(.compound.iconSecondary)

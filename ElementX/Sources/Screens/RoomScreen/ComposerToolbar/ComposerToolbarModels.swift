@@ -61,6 +61,8 @@ enum ComposerToolbarViewAction {
     case composerAction(action: ComposerAction)
     case selectedSuggestion(_ suggestion: SuggestionItem)
     case insertText(String)
+    /// Billie Chat X: a custom emoji from the picker, shown as its picture in the plain message bar.
+    case insertCustomEmoji(BillieCustomEmoji.Entry)
     case sendBillieSticker(BillieStickerChoice)
     case sendGIF(BillieGIF)
     

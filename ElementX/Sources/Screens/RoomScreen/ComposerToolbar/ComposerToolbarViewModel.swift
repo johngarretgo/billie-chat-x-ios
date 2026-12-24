@@ -254,6 +254,8 @@ final class ComposerToolbarViewModel: ComposerToolbarViewModelType, ComposerTool
             actionsSubject.send(.attach(attachment))
         case .insertText(let text):
             insertText(text)
+        case .insertCustomEmoji(let entry):
+            insertCustomEmoji(entry, replacing: nil)
         case .sendBillieSticker(let choice):
             actionsSubject.send(.sendBillieSticker(choice))
         case .sendGIF(let gif):
@@ -451,6 +453,7 @@ final class ComposerToolbarViewModel: ComposerToolbarViewModelType, ComposerTool
     
     private var plainComposerContent: PlainComposerContent {
         let attributedString = NSMutableAttributedString(attributedString: context.plainComposerText)
+        BillieComposerEmoji.replacingPictures(in: attributedString)
         
         var shouldMakeAnotherPass = false
         var userIDs = Set<String>()
@@ -565,6 +568,34 @@ final class ComposerToolbarViewModel: ComposerToolbarViewModelType, ComposerTool
         }
     }
     
+    /// Inserts a custom emoji: its picture in the plain message bar, otherwise its `:shortcode:`.
+    private func insertCustomEmoji(_ entry: BillieCustomEmoji.Entry, replacing suggestion: SuggestionItem?) {
+        let fallback = ":\(entry.shortcode): "
+        guard !context.composerFormattingEnabled else {
+            if let suggestion { replaceSuggestion(suggestion, with: fallback) } else { insertText(fallback) }
+            return
+        }
+        let mediaProvider = context.mediaProvider
+        Task { [weak self] in
+            guard let self else { return }
+            guard let image = await BillieComposerEmoji.image(for: entry, mediaProvider: mediaProvider) else {
+                if let suggestion { replaceSuggestion(suggestion, with: fallback) } else { insertText(fallback) }
+                return
+            }
+            let font = UIFont.compoundScaled(forTextStyle: .body)
+            let insertion = NSMutableAttributedString(attributedString: BillieComposerEmoji.attributedString(shortcode: entry.shortcode, image: image, font: font))
+            insertion.append(NSAttributedString(string: " ", attributes: [.font: font]))
+            
+            let attributedString = NSMutableAttributedString(attributedString: state.bindings.plainComposerText)
+            let target = suggestion?.range ?? state.bindings.selectedRange
+            let location = min(target.location, attributedString.length)
+            let range = NSRange(location: location, length: max(0, min(target.length, attributedString.length - location)))
+            attributedString.replaceCharacters(in: range, with: insertion)
+            state.bindings.plainComposerText = attributedString
+            state.bindings.selectedRange = NSRange(location: location + insertion.length, length: 0)
+        }
+    }
+    
     /// Inserts text (an emoji or a `:shortcode:`) at the cursor.
     private func insertText(_ text: String) {
         if context.composerFormattingEnabled {
@@ -597,7 +628,7 @@ final class ComposerToolbarViewModel: ComposerToolbarViewModelType, ComposerTool
     private func handleSuggestion(_ suggestion: SuggestionItem) {
         switch suggestion.suggestionType {
         case let .customEmoji(entry):
-            replaceSuggestion(suggestion, with: ":\(entry.shortcode): ")
+            insertCustomEmoji(entry, replacing: suggestion)
         case let .user(user):
             guard let url = permalinkBuilder.fromUserID(user.id) else {
                 MXLog.error("Could not build user permalink")

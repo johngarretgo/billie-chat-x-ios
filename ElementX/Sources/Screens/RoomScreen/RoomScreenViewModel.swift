@@ -78,6 +78,9 @@ class RoomScreenViewModel: RoomScreenViewModelType, RoomScreenViewModelProtocol 
         
         updateRoomInfo(roomProxy.infoPublisher.value)
         setupSubscriptions(ongoingCallRoomIDPublisher: elementCallService.ongoingCallRoomIDPublisher)
+        if ProcessInfo.processInfo.isRunningOnMac {
+            setUpBillieMemberAvatars()
+        }
         
         Task {
             await updateVerificationBadge()
@@ -147,6 +150,24 @@ class RoomScreenViewModel: RoomScreenViewModelType, RoomScreenViewModelProtocol 
     
     func timelineHasScrolled(direction: ScrollDirection) {
         state.lastScrollDirection = direction
+    }
+    
+    /// Billie Chat X for Mac: a few joined members' avatars for the chat header. The room's heroes only exist
+    /// for rooms without a name, so named rooms take them from the member list.
+    private func setUpBillieMemberAvatars() {
+        roomProxy.membersPublisher
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] members in
+                guard let self else { return }
+                let ownUserID = roomProxy.ownUserID
+                let joined = members.filter { $0.membership == .join && $0.userID != ownUserID }
+                let withAvatar = joined.filter { $0.avatarURL != nil }
+                let picked = (withAvatar + joined.filter { $0.avatarURL == nil }).prefix(3)
+                guard !picked.isEmpty else { return }
+                state.billieMemberAvatars = picked.map { UserProfile(userID: $0.userID, displayName: $0.displayName, avatarURL: $0.avatarURL) }
+            }
+            .store(in: &cancellables)
+        Task { await roomProxy.updateMembers() }
     }
     
     func setSelectedPinnedEventID(_ eventID: String) {
@@ -354,8 +375,11 @@ class RoomScreenViewModel: RoomScreenViewModelType, RoomScreenViewModelProtocol 
         state.activeRoomCallIntent = roomInfo.activeRoomCallIntent
         state.hasSuccessor = roomInfo.successor != nil
         state.isDM = roomInfo.isDM
-        state.billieMemberAvatars = roomInfo.heroes.prefix(3).map(UserProfile.init(rustRoomHero:))
+        if state.billieMemberAvatars.isEmpty {
+            state.billieMemberAvatars = roomInfo.heroes.prefix(3).map(UserProfile.init(rustRoomHero:))
+        }
         state.billieJoinedMembersCount = roomInfo.joinedMembersCount
+        state.billieTopic = roomInfo.topic.map { $0.replacingOccurrences(of: "\n", with: " ") }
         
         let pinnedEventIDs = roomInfo.pinnedEventIDs
         // Only update the loading state of the banner

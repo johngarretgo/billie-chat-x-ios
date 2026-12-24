@@ -52,6 +52,8 @@ struct RoomScreenViewState: BindableState {
     /// Billie Chat X for Mac: a few members for the chat header, and how many joined.
     var billieMemberAvatars: [UserProfile] = []
     var billieJoinedMembersCount = 0
+    /// The room topic, shown under the name in the Mac chat header.
+    var billieTopic: String?
     
     var lastScrollDirection: ScrollDirection?
     // This is used to control the banner

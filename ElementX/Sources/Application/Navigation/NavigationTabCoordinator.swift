@@ -294,6 +294,7 @@ private struct NavigationTabCoordinatorView<Tag: Hashable>: View {
             HStack(spacing: 0) {
                 BillieMacRailView()
                     .overlay(alignment: .trailing) { Divider().ignoresSafeArea() }
+                    .background { BillieMacShortcuts() }
                 tabViewLayout
             }
         } else {

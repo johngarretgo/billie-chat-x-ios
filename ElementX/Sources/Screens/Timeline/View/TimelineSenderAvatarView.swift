@@ -19,7 +19,7 @@ struct TimelineSenderAvatarView: View {
         LoadableAvatarImage(url: timelineItem.sender.avatarURL,
                             name: timelineItem.sender.displayName,
                             contentID: timelineItem.sender.id,
-                            avatarSize: .user(on: .timeline),
+                            avatarSize: BillieMacLayout.isMac ? .custom(BillieMacLayout.messageAvatarSize) : .user(on: .timeline),
                             mediaProvider: context?.mediaProvider)
             .overlay {
                 Circle()

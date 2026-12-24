@@ -55,7 +55,15 @@ final class BillieLobbyModel {
     var spaces = [Space]()
     var favorites = [Chat]()
     var recents = [Chat]()
+    /// Billie Chat X for Mac: the space picked in the rail; its lobby shows only that space's chats.
+    var scopeSpaceID: String? {
+        didSet { if scopeSpaceID != oldValue { recomputeChats() } }
+    }
+    private(set) var scopeSpaceName: String?
     @ObservationIgnored private var cancellables = Set<AnyCancellable>()
+    @ObservationIgnored private var allChats = [RoomSummary]()
+    @ObservationIgnored private var descendantsBySpace = [String: Set<String>]()
+    @ObservationIgnored private var spaceNames = [String: String]()
 
     init(kind: Kind, clientProxy: ClientProxyProtocol, mediaProvider: MediaProviderProtocol) {
         self.kind = kind
@@ -101,9 +109,23 @@ final class BillieLobbyModel {
             }
             .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
 
-        let chats = summaries
+        allChats = summaries
             .filter { $0.isJoined && !$0.isSpace }
             .sorted { ($0.lastMessageDate ?? .distantPast) > ($1.lastMessageDate ?? .distantPast) }
+        descendantsBySpace = Dictionary(filters.map { ($0.room.id, $0.descendants) }) { first, _ in first }
+        spaceNames = Dictionary(filters.map { ($0.room.id, $0.room.name) }) { first, _ in first }
+        recomputeChats()
+    }
+    
+    private func recomputeChats() {
+        var chats = allChats
+        if let scopeSpaceID {
+            let members = descendantsBySpace[scopeSpaceID] ?? []
+            chats = chats.filter { members.contains($0.id) }
+            scopeSpaceName = spaceNames[scopeSpaceID]
+        } else {
+            scopeSpaceName = nil
+        }
         favorites = chats.filter(\.isFavourite).prefix(Self.favoriteCount).map(Self.chat)
         recents = chats.prefix(Self.recentCount).map(Self.chat)
     }
@@ -130,6 +152,9 @@ final class BillieLobbyModel {
 enum BillieLobbyAction {
     static let startChat = Notification.Name("billieLobbyStartChat")
     static let createSpace = Notification.Name("billieLobbyCreateSpace")
+    static let createRoom = Notification.Name("billieLobbyCreateRoom")
+    /// Shows the lobby again: closes the open chat (Chats) or space (Spaces). The tab name is the object.
+    static let goToLobby = Notification.Name("billieLobbyGoToLobby")
     static let selectSpace = Notification.Name("billieLobbySelectSpace")
 
     static func post(_ name: Notification.Name, spaceID: String? = nil) {
@@ -163,6 +188,11 @@ struct BillieLobbyScreen: View {
             }
         }
         .background(Color.compound.bgCanvasDefault.ignoresSafeArea())
+        .onChange(of: BillieMacRail.shared.selectedSpaceID, initial: true) {
+            if model.kind == .chats, ProcessInfo.processInfo.isRunningOnMac {
+                model.scopeSpaceID = BillieMacRail.shared.selectedSpaceID
+            }
+        }
     }
 
     private func content(proxy: ScrollViewProxy?) -> some View {
@@ -172,18 +202,20 @@ struct BillieLobbyScreen: View {
             switch model.kind {
             case .chats:
                 quickLinks(proxy: proxy)
-                spacesSection.id(Section.spaces)
+                if model.scopeSpaceID == nil {
+                    spacesSection.id(Section.spaces)
+                }
                 favoritesSection.id(Section.favorites)
                 recentsSection.id(Section.recents)
             case .spaces:
                 spacesSection
             }
         }
-        .frame(maxWidth: 760)
-        .padding(.horizontal, 20)
+        // Billie Chat X for Mac: fills the pane like Billie Chat's lobby up to a comfortable width, then centres.
+        .frame(maxWidth: Self.isMac ? 1100 : 760)
+        .padding(.horizontal, Self.isMac ? 36 : 20)
         .padding(.bottom, 40)
-        // Billie Chat X for Mac: left-aligned in the right pane (user's request); centred elsewhere.
-        .frame(maxWidth: .infinity, alignment: Self.isMac ? .leading : .center)
+        .frame(maxWidth: .infinity)
     }
     
     private static let isMac = ProcessInfo.processInfo.isRunningOnMac
@@ -192,13 +224,13 @@ struct BillieLobbyScreen: View {
 
     private var header: some View {
         Label {
-            Text(model.kind == .chats ? "Lobby" : "Spaces")
+            Text(model.kind == .chats ? (model.scopeSpaceName.map { "\($0) lobby" } ?? "Lobby") : "Spaces")
                 .font(.compound.bodyLGSemibold)
         } icon: {
             CompoundIcon(model.kind == .chats ? \.home : \.space, size: .small, relativeTo: .compound.bodyLG)
         }
         .foregroundStyle(.compound.textPrimary)
-        .frame(maxWidth: .infinity, alignment: Self.isMac ? .leading : .center)
+        .frame(maxWidth: .infinity)
         .overlay(alignment: .leading) {
             if showsSidebarToggle, !isStatic {
                 BillieSidebarToggleButton()
@@ -242,7 +274,9 @@ struct BillieLobbyScreen: View {
     private var title: String {
         let greeting = BillieHomeHeader.greeting(at: now)
         switch model.kind {
-        case .chats: return model.firstName.isEmpty ? greeting : "\(greeting), \(model.firstName)"
+        case .chats:
+            if let spaceName = model.scopeSpaceName { return spaceName }
+            return model.firstName.isEmpty ? greeting : "\(greeting), \(model.firstName)"
         case .spaces: return "Your spaces"
         }
     }
@@ -276,7 +310,9 @@ struct BillieLobbyScreen: View {
 
     private func quickLinks(proxy: ScrollViewProxy?) -> some View {
         HStack(spacing: 12) {
-            quickLink("Spaces", count: model.spaces.count, icon: \.spaceSolid) { proxy?.scrollTo(Section.spaces, anchor: .top) }
+            if model.scopeSpaceID == nil {
+                quickLink("Spaces", count: model.spaces.count, icon: \.spaceSolid) { proxy?.scrollTo(Section.spaces, anchor: .top) }
+            }
             quickLink("Favorites", count: model.favorites.count, icon: \.favouriteSolid) { proxy?.scrollTo(Section.favorites, anchor: .top) }
             quickLink("Recents", count: model.recents.count, icon: \.history) { proxy?.scrollTo(Section.recents, anchor: .top) }
         }
@@ -483,5 +519,34 @@ private struct BillieLobbyCard: ViewModifier {
         content
             .background(RoundedRectangle(cornerRadius: 16).fill(Color.compound.bgSubtleSecondary))
             .overlay(RoundedRectangle(cornerRadius: 16).stroke(Color.compound.borderInteractiveSecondary.opacity(0.4), lineWidth: 1))
+    }
+}
+
+/// Billie Chat X for Mac: a full-width "Go to Lobby" bar at the top of the chat and space lists (user's request).
+struct BillieGoToLobbyButton: View {
+    let tab: BillieTab
+    
+    var body: some View {
+        Button {
+            NotificationCenter.default.post(name: BillieLobbyAction.goToLobby, object: tab == .spaces ? "spaces" : "chats")
+        } label: {
+            HStack(spacing: 10) {
+                CompoundIcon(\.home, size: .small, relativeTo: .compound.bodyLG)
+                    .foregroundStyle(.compound.iconAccentPrimary)
+                Text("Go to Lobby")
+                    .font(.compound.bodyLGSemibold)
+                    .foregroundStyle(.compound.textPrimary)
+                Spacer()
+                CompoundIcon(\.chevronRight, size: .small, relativeTo: .compound.bodyLG)
+                    .foregroundStyle(.compound.iconTertiary)
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 10)
+            .background(RoundedRectangle(cornerRadius: 12).fill(Color.compound.bgSubtleSecondary))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 6)
     }
 }

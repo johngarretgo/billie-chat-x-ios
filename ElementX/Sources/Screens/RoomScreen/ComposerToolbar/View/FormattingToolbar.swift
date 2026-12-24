@@ -15,14 +15,17 @@ struct FormattingToolbar: View {
     /// The action when an item is selected
     var formatAction: (FormatType) -> Void
     
+    private let isMac = ProcessInfo.processInfo.isRunningOnMac
+    
     var body: some View {
         ScrollView(.horizontal) {
-            HStack(spacing: 5) {
+            HStack(spacing: isMac ? 8 : 5) {
                 ForEach(formatItems) { item in
                     Button {
                         formatAction(item.type)
                     } label: {
-                        CompoundIcon(item.icon, size: .small, relativeTo: .compound.headingLG)
+                        // Billie Chat X for Mac: bigger icons, in step with the Mac's bigger text.
+                        CompoundIcon(item.icon, size: isMac ? .medium : .small, relativeTo: .compound.headingLG)
                             .foregroundColor(item.foregroundColor)
                             .padding(8)
                             .background(item.backgroundColor)

@@ -72,6 +72,7 @@ final class ThreadTimelineScreenCoordinator: CoordinatorProtocol {
                                               linkMetadataProvider: parameters.linkMetadataProvider,
                                               timelineControllerFactory: parameters.timelineControllerFactory)
         
+        BillieMacLayout.matchRichTextComposerFont()
         let wysiwygViewModel = WysiwygComposerViewModel(minHeight: ComposerConstant.minHeight,
                                                         maxCompressedHeight: ComposerConstant.maxHeight,
                                                         maxExpandedHeight: ComposerConstant.maxHeight,

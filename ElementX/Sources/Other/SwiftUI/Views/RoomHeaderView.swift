@@ -27,8 +27,15 @@ struct RoomHeaderView: View {
     
     let action: () -> Void
     
+    private let isMac = ProcessInfo.processInfo.isRunningOnMac
+    
     var body: some View {
-        if #available(iOS 26.0, *) {
+        if isMac {
+            // Billie Chat X for Mac: Billie Chat's header (avatar, name and topic on the bar, no capsule).
+            content
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .roomHeaderAction(action)
+        } else if #available(iOS 26.0, *) {
             // On iOS 26+ we use the toolbarRole(.editor) to leading align.
             content
                 // Not using a Button here so that we get our custom padding around the avatar. This also
@@ -49,25 +56,27 @@ struct RoomHeaderView: View {
     }
     
     private var content: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: isMac ? 12 : 8) {
             avatarImage
                 .accessibilityHidden(true)
             
-            VStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: .leading, spacing: isMac ? 2 : 0) {
                 roomDetails
                 
                 if let roomSubtitle {
                     Text(roomSubtitle)
                         .lineLimit(1)
-                        .font(.compound.bodyXS)
+                        .font(isMac ? .compound.bodySM : .compound.bodyXS)
                         .foregroundStyle(.compound.textSecondary)
                 }
             }
             
             // Billie Chat X: shows that tapping the header opens the chat's settings.
-            CompoundIcon(\.chevronDown, size: .xSmall, relativeTo: .compound.bodyMD)
-                .foregroundStyle(.compound.iconSecondary)
-                .accessibilityHidden(true)
+            if !isMac {
+                CompoundIcon(\.chevronDown, size: .xSmall, relativeTo: .compound.bodyMD)
+                    .foregroundStyle(.compound.iconSecondary)
+                    .accessibilityHidden(true)
+            }
         }
     }
     
@@ -76,7 +85,7 @@ struct RoomHeaderView: View {
             HStack(spacing: 8) {
                 Text(roomName)
                     .lineLimit(1)
-                    .font(.compound.bodyMDSemibold)
+                    .font(isMac ? .compound.headingSMSemibold : .compound.bodyMDSemibold)
                     .foregroundStyle(.compound.textPrimary)
                     .accessibilityIdentifier(A11yIdentifiers.roomScreen.name)
                 
@@ -99,7 +108,7 @@ struct RoomHeaderView: View {
     
     private var avatarImage: some View {
         RoomAvatarImage(avatar: roomAvatar,
-                        avatarSize: .room(on: .timeline),
+                        avatarSize: isMac ? .custom(44) : .room(on: .timeline),
                         mediaProvider: mediaProvider)
             .accessibilityIdentifier(A11yIdentifiers.roomScreen.avatar)
     }

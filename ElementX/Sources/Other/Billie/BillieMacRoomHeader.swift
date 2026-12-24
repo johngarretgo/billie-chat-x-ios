@@ -37,7 +37,7 @@ struct BillieMacRoomHeaderButtons: View {
                         LoadableAvatarImage(url: member.avatarURL,
                                             name: member.displayName,
                                             contentID: member.id,
-                                            avatarSize: .custom(26),
+                                            avatarSize: .custom(32),
                                             mediaProvider: context.mediaProvider)
                             .overlay(Circle().stroke(Color.compound.bgCanvasDefault, lineWidth: 2))
                     }
@@ -56,9 +56,9 @@ struct BillieMacRoomHeaderButtons: View {
 
     private func button(_ icon: KeyPath<CompoundIcons, Image>, label: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            CompoundIcon(icon, size: .medium, relativeTo: .compound.bodyLG)
+            CompoundIcon(icon, size: .custom(BillieMacLayout.toolbarIconSize), relativeTo: .compound.bodyLG)
                 .foregroundStyle(.compound.iconPrimary)
-                .frame(width: 36, height: 36)
+                .frame(width: 42, height: 42)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.borderless)

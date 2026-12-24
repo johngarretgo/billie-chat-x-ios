@@ -189,7 +189,8 @@ struct HomeScreenRoomCellButtonStyle: ButtonStyle {
 private extension View {
     func lastMessageFormatting(hasFailed: Bool) -> some View {
         foregroundColor(hasFailed ? .compound.textCriticalPrimary : .compound.textSecondary)
-            .lineLimit(2)
+            // Billie Chat X for Mac: one preview line, like Billie Chat's chat list.
+            .lineLimit(BillieMacLayout.isMac ? 1 : 2)
             .multilineTextAlignment(.leading)
     }
 }

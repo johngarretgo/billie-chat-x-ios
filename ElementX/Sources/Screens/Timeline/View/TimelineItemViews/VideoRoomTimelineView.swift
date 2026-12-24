@@ -36,6 +36,7 @@ struct VideoRoomTimelineView: View {
                         .onTapGesture {
                             context?.send(viewAction: .mediaTapped(itemID: timelineItem.id))
                         }
+                        .billieDragToFinder(source: timelineItem.content.videoInfo.source, filename: timelineItem.content.filename, mediaProvider: context?.mediaProvider)
                 } scanningContent: {
                     placeholder
                         .overlay { ProgressView() }

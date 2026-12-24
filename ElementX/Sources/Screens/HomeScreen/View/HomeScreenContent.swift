@@ -134,10 +134,13 @@ struct HomeScreenContent: View {
     @ViewBuilder
     private var topSection: some View {
         // An empty VStack causes glitches within the room list
-        if context.viewState.shouldShowFilters || context.viewState.shouldShowBanner {
+        if context.viewState.shouldShowFilters || context.viewState.shouldShowBanner || ProcessInfo.processInfo.isRunningOnMac {
             VStack(spacing: 0) {
                 if context.viewState.shouldShowFilters {
                     RoomListFiltersView(state: $context.filtersState)
+                }
+                if ProcessInfo.processInfo.isRunningOnMac {
+                    BillieGoToLobbyButton(tab: .chats)
                 }
                 
                 Group {

@@ -142,10 +142,21 @@ class SpaceFlowCoordinator: FlowCoordinatorProtocol {
         configureStateMachine()
     }
     
+    /// Billie Chat X for Mac: the space name in the chat list header asked for this space's settings.
+    private func openSettingsIfRequested() {
+        let spaceID = entryPoint.spaceID
+        guard BillieSpaceSettings.takeRequest(for: spaceID) else { return }
+        Task {
+            guard case .joined(let roomProxy) = await flowParameters.userSession.clientProxy.roomForIdentifier(spaceID) else { return }
+            stateMachine.tryEvent(.startSettingsFlow, userInfo: roomProxy)
+        }
+    }
+    
     func start(animated: Bool) {
         switch entryPoint {
         case .space:
             stateMachine.tryEvent(.start)
+            openSettingsIfRequested()
         case .joinSpace:
             stateMachine.tryEvent(.startUnjoined)
         }

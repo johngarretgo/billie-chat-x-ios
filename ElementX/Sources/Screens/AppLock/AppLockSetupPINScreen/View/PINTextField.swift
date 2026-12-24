@@ -62,7 +62,8 @@ private struct PINTextFieldStyle: TextFieldStyle {
     func _body(configuration: TextField<_Label>) -> some View {
         HStack(spacing: 8) {
             ForEach(0..<maxLength, id: \.self) { index in
-                PINDigitField(digit: digit(index), size: size)
+                // Billie Chat X: a blinking cursor in the next empty box shows where typing goes.
+                PINDigitField(digit: digit(index), size: size, showsCursor: index == pinCode.count)
             }
         }
         .overlay {
@@ -90,6 +91,8 @@ struct PINDigitField: View {
     
     let digit: Character?
     let size: Size
+    var showsCursor = false
+    @State private var isCursorVisible = true
     
     private var cornerRadius: CGFloat {
         switch size {
@@ -114,8 +117,18 @@ struct PINDigitField: View {
                     .font(.compound.headingMDBold)
             } else {
                 RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                    .inset(by: 0.5)
-                    .stroke(Color.compound.iconPrimary, lineWidth: 1)
+                    .inset(by: showsCursor ? 1 : 0.5)
+                    .stroke(showsCursor ? Color.compound.borderInteractivePrimary : Color.compound.iconPrimary, lineWidth: showsCursor ? 2 : 1)
+                if showsCursor {
+                    Rectangle()
+                        .fill(Color.compound.textPrimary)
+                        .frame(width: 2, height: edge * 0.5)
+                        .opacity(isCursorVisible ? 1 : 0)
+                        .onAppear {
+                            withAnimation(.easeInOut(duration: 0.5).repeatForever(autoreverses: true)) { isCursorVisible = false }
+                        }
+                        .accessibilityHidden(true)
+                }
             }
         }
         .frame(width: edge, height: edge)

@@ -21,49 +21,79 @@ enum BillieExpressionTab: String, CaseIterable, Identifiable {
     }
 }
 
-/// Billie Chat's Emoji / Sticker / GIF picker: plain text tabs with an underline and an X at the right end.
+/// Billie Chat's Emoji / Sticker / GIF picker: text tabs with an underline, a category row, an outlined search
+/// field and roomy grids. On the Mac it's a panel beside the message bar, so typing continues while it's open.
 struct BillieExpressionSheet: View {
     @State private var model: BillieExpressionModel
     @State private var tab: BillieExpressionTab
     @State private var query = ""
+    @State private var visibleCategory: String?
     @Environment(\.dismiss) private var dismiss
 
     let mediaProvider: MediaProviderProtocol?
+    /// A panel (Mac) rather than a sheet: no detents, and closing goes through `onClose`.
+    let isPanel: Bool
     let onInsertText: (String) -> Void
+    let onInsertCustomEmoji: (BillieCustomEmoji.Entry) -> Void
     let onSendSticker: (BillieStickerChoice) -> Void
     let onSendGIF: (BillieGIF) -> Void
+    let onClose: (() -> Void)?
+
+    static let accent = Color(red: 0.2, green: 0.42, blue: 0.92)
+    private static let billieCategoryID = "billie"
 
     init(tab: BillieExpressionTab,
          emojiProvider: EmojiProviderProtocol?,
          imagePackProvider: ImagePackProviderProtocol?,
          mediaProvider: MediaProviderProtocol?,
+         isPanel: Bool = false,
          onInsertText: @escaping (String) -> Void,
+         onInsertCustomEmoji: @escaping (BillieCustomEmoji.Entry) -> Void,
          onSendSticker: @escaping (BillieStickerChoice) -> Void,
-         onSendGIF: @escaping (BillieGIF) -> Void) {
+         onSendGIF: @escaping (BillieGIF) -> Void,
+         onClose: (() -> Void)? = nil) {
         _tab = State(initialValue: tab)
         _model = State(initialValue: BillieExpressionModel(emojiProvider: emojiProvider, imagePackProvider: imagePackProvider))
         self.mediaProvider = mediaProvider
+        self.isPanel = isPanel
         self.onInsertText = onInsertText
+        self.onInsertCustomEmoji = onInsertCustomEmoji
         self.onSendSticker = onSendSticker
         self.onSendGIF = onSendGIF
+        self.onClose = onClose
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            tabBar
-            searchField
-            ScrollView {
-                switch tab {
-                case .emoji: emojiContent
-                case .sticker: stickerContent
-                case .gif: gifContent
+        if isPanel {
+            content
+        } else {
+            content
+                .presentationDetents([.medium, .large])
+                .presentationDragIndicator(.visible)
+        }
+    }
+
+    private var content: some View {
+        ScrollViewReader { proxy in
+            VStack(spacing: 0) {
+                tabBar
+                Divider()
+                if tab == .emoji, query.isEmpty {
+                    categoryBar(proxy: proxy)
+                    Divider()
                 }
+                searchField
+                ScrollView {
+                    switch tab {
+                    case .emoji: emojiContent
+                    case .sticker: stickerContent
+                    case .gif: gifContent
+                    }
+                }
+                .scrollDismissesKeyboard(.immediately)
             }
-            .scrollDismissesKeyboard(.immediately)
         }
         .background(Color.compound.bgCanvasDefault)
-        .presentationDetents([.medium, .large])
-        .presentationDragIndicator(.visible)
         .task { await model.load() }
         .task(id: query) {
             await model.search(query)
@@ -73,67 +103,131 @@ struct BillieExpressionSheet: View {
         }
     }
 
+    private func close() {
+        if let onClose { onClose() } else { dismiss() }
+    }
+
     // MARK: - Header
 
     private var tabBar: some View {
-        HStack(spacing: 20) {
+        HStack(spacing: 24) {
             ForEach(BillieExpressionTab.allCases) { item in
                 Button {
                     tab = item
                 } label: {
                     Text(item.title)
-                        .font(tab == item ? .compound.bodyLGSemibold : .compound.bodyLG)
+                        .font(.compound.bodyLGSemibold)
                         .foregroundStyle(tab == item ? .compound.textPrimary : .compound.textSecondary)
-                        .padding(.vertical, 8)
+                        .padding(.top, 14)
+                        .padding(.bottom, 10)
                         .overlay(alignment: .bottom) {
                             if tab == item {
-                                Rectangle()
-                                    .fill(Color.compound.textActionAccent)
-                                    .frame(height: 2)
+                                Capsule()
+                                    .fill(Self.accent)
+                                    .frame(height: 2.5)
                             }
                         }
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
             }
             Spacer()
-            Button {
-                dismiss()
-            } label: {
-                CompoundIcon(\.close)
-                    .foregroundStyle(.compound.iconSecondary)
+            Button(action: close) {
+                CompoundIcon(\.close, size: .small, relativeTo: .compound.bodyLG)
+                    .foregroundStyle(.compound.iconPrimary)
                     .padding(6)
+                    .contentShape(Rectangle())
             }
+            .buttonStyle(.plain)
             .accessibilityLabel(L10n.actionClose)
+            .help(L10n.actionClose)
         }
-        .padding(.horizontal, 16)
-        .padding(.top, 14)
+        .padding(.horizontal, 18)
+    }
+
+    private func categoryBar(proxy: ScrollViewProxy) -> some View {
+        HStack(spacing: 0) {
+            ForEach(categoryShortcuts, id: \.id) { shortcut in
+                Button {
+                    visibleCategory = shortcut.id
+                    withAnimation(.easeInOut(duration: 0.2)) { proxy.scrollTo(shortcut.id, anchor: .top) }
+                } label: {
+                    shortcut.icon
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 30)
+                        .padding(.vertical, 6)
+                        .overlay(alignment: .bottom) {
+                            if visibleCategory == shortcut.id {
+                                Capsule().fill(Self.accent).frame(height: 2.5).padding(.horizontal, 6)
+                            }
+                        }
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .help(shortcut.name)
+            }
+        }
+        .padding(.horizontal, 10)
+    }
+
+    private struct CategoryShortcut {
+        let id: String
+        let name: String
+        let icon: AnyView
+    }
+
+    private var categoryShortcuts: [CategoryShortcut] {
+        var shortcuts = [CategoryShortcut]()
+        let emojiIcons = ["people": "😀", "nature": "🐕", "foods": "🍎", "activity": "⚽️", "places": "🚗",
+                          "objects": "💡", "symbols": "⁉️", "flags": "🏁"]
+        for category in model.emojiCategories {
+            if category.id == EmojiCategory.frequentlyUsedCategoryIdentifier {
+                shortcuts.append(.init(id: category.id, name: L10n.commonFrequentlyUsed,
+                                       icon: AnyView(CompoundIcon(\.history, size: .medium, relativeTo: .compound.bodyLG)
+                                           .foregroundStyle(.compound.iconSecondary))))
+            }
+        }
+        if let first = BillieImages.emojis.first {
+            shortcuts.append(.init(id: Self.billieCategoryID, name: "billie-emojis",
+                                   icon: AnyView(BillieLocalImage(image: first).frame(width: 26, height: 26))))
+        }
+        for category in model.emojiCategories where category.id != EmojiCategory.frequentlyUsedCategoryIdentifier {
+            guard let symbol = emojiIcons[category.id] else { continue }
+            shortcuts.append(.init(id: category.id,
+                                   name: ExpressionPickerEmojiCategoryViewData(id: category.id, emojis: []).name,
+                                   icon: AnyView(Text(symbol).font(.system(size: 22)))))
+        }
+        return shortcuts
     }
 
     private var searchField: some View {
         HStack(spacing: 8) {
-            CompoundIcon(\.search, size: .small, relativeTo: .compound.bodyLG)
-                .foregroundStyle(.compound.iconSecondary)
             TextField(searchPrompt, text: $query)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
                 .submitLabel(.search)
-            if !query.isEmpty {
+            if query.isEmpty {
+                CompoundIcon(\.search, size: .small, relativeTo: .compound.bodyLG)
+                    .foregroundStyle(.compound.iconSecondary)
+            } else {
                 Button { query = "" } label: {
                     CompoundIcon(\.close, size: .small, relativeTo: .compound.bodyLG)
                         .foregroundStyle(.compound.iconSecondary)
                 }
+                .buttonStyle(.plain)
             }
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
-        .background(Color.compound.bgSubtleSecondary, in: RoundedRectangle(cornerRadius: 10))
-        .padding(.horizontal, 16)
+        .padding(.horizontal, 14)
         .padding(.vertical, 10)
+        .background(RoundedRectangle(cornerRadius: 8).fill(Color.compound.bgCanvasDefault))
+        .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.compound.borderInteractiveSecondary, lineWidth: 2))
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
     }
 
     private var searchPrompt: String {
         switch tab {
-        case .emoji: "Search emoji"
+        case .emoji: "Search"
         case .sticker: "Search stickers"
         case .gif: "Search Klipy"
         }
@@ -141,87 +235,145 @@ struct BillieExpressionSheet: View {
 
     // MARK: - Emoji
 
+    private var emojiColumns: [GridItem] {
+        [GridItem(.adaptive(minimum: 42), spacing: 4)]
+    }
+
     private var emojiContent: some View {
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: 8), spacing: 6) {
+        LazyVStack(alignment: .leading, spacing: 4) {
+            let categories = model.emojiCategories
+            if let frequent = categories.first(where: { $0.id == EmojiCategory.frequentlyUsedCategoryIdentifier }) {
+                emojiSection(frequent)
+            }
+
             let billie = model.billieEmojis(matching: query)
             if !billie.isEmpty {
-                Section { ForEach(billie) { image in
-                    Button { onInsertText(":\(image.shortcode): ") } label: {
-                        BillieLocalImage(image: image).frame(width: 32, height: 32)
+                header("billie-emojis").id(Self.billieCategoryID)
+                LazyVGrid(columns: emojiColumns, spacing: 4) {
+                    ForEach(billie) { image in
+                        BillieHoverCell(help: image.body) {
+                            onInsertCustomEmoji(.init(shortcode: image.shortcode, body: image.body, source: .billie(image)))
+                        } label: {
+                            BillieLocalImage(image: image).frame(width: 34, height: 34)
+                        }
+                        .accessibilityLabel(image.body)
                     }
-                    .accessibilityLabel(image.body)
-                } } header: { header("Billie") }
+                }
             }
 
             ForEach(model.emoticonPacks(matching: query)) { pack in
-                Section { ForEach(pack.images, id: \.shortcode) { image in
-                    Button { onInsertText(":\(image.shortcode): ") } label: {
-                        LoadableImage(mediaSource: image.mediaSource, mediaProvider: mediaProvider,
-                                      transformer: { $0.scaledToFit() }, placeholder: { Color.clear })
-                            .frame(width: 32, height: 32)
+                header(pack.displayName ?? L10n.a11yCustomEmoji)
+                LazyVGrid(columns: emojiColumns, spacing: 4) {
+                    ForEach(pack.images, id: \.shortcode) { image in
+                        BillieHoverCell(help: image.body) {
+                            onInsertCustomEmoji(.init(shortcode: image.shortcode, body: image.body, source: .pack(image.mediaSource)))
+                        } label: {
+                            LoadableImage(mediaSource: image.mediaSource, mediaProvider: mediaProvider,
+                                          transformer: { $0.scaledToFit() }, placeholder: { Color.clear })
+                                .frame(width: 34, height: 34)
+                        }
+                        .accessibilityLabel(image.body)
                     }
-                    .accessibilityLabel(image.body)
-                } } header: { header(pack.displayName ?? L10n.a11yCustomEmoji) }
+                }
             }
 
-            ForEach(model.emojiCategories, id: \.id) { category in
-                Section { ForEach(category.emojis, id: \.id) { emoji in
-                    Button {
-                        model.markUsed(emoji.unicode)
-                        onInsertText(emoji.unicode)
-                    } label: {
-                        Text(emoji.unicode).font(.system(size: 30))
-                    }
-                } } header: { header(ExpressionPickerEmojiCategoryViewData(id: category.id, emojis: []).name) }
-            }
-        }
-        .padding(.horizontal, 10)
-        .padding(.bottom, 20)
-    }
-
-    // MARK: - Stickers
-
-    private var stickerContent: some View {
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 4), spacing: 8) {
-            let recents = model.recentStickers(matching: query)
-            if !recents.isEmpty {
-                Section { ForEach(recents, id: \.mediaSource.url) { image in
-                    packStickerButton(image)
-                } } header: { header("Recent") }
-            }
-
-            let billie = model.billieStickers(matching: query)
-            if !billie.isEmpty {
-                Section { ForEach(billie) { image in
-                    Button { send(.billie(image)) } label: {
-                        BillieLocalImage(image: image).frame(width: 76, height: 76)
-                    }
-                    .accessibilityLabel(L10n.a11ySendSticker(image.body))
-                } } header: { header("billie-stickers") }
-            }
-
-            ForEach(model.stickerPacks(matching: query)) { pack in
-                Section { ForEach(pack.images, id: \.shortcode) { image in
-                    packStickerButton(image)
-                } } header: { header(pack.displayName ?? L10n.commonStickers) }
+            ForEach(categories.filter { $0.id != EmojiCategory.frequentlyUsedCategoryIdentifier }, id: \.id) { category in
+                emojiSection(category)
             }
         }
         .padding(.horizontal, 12)
         .padding(.bottom, 20)
     }
 
+    @ViewBuilder
+    private func emojiSection(_ category: EmojiCategory) -> some View {
+        header(ExpressionPickerEmojiCategoryViewData(id: category.id, emojis: []).name).id(category.id)
+        LazyVGrid(columns: emojiColumns, spacing: 4) {
+            ForEach(category.emojis, id: \.id) { emoji in
+                BillieHoverCell(help: emoji.label) {
+                    model.markUsed(emoji.unicode)
+                    onInsertText(emoji.unicode)
+                } label: {
+                    Text(emoji.unicode).font(.system(size: 28))
+                }
+                .accessibilityLabel(emoji.label)
+            }
+        }
+    }
+
+    // MARK: - Stickers
+
+    private var stickerColumns: [GridItem] {
+        [GridItem(.adaptive(minimum: isPanel ? 110 : 76), spacing: 8)]
+    }
+
+    private var stickerContent: some View {
+        LazyVStack(alignment: .leading, spacing: 4) {
+            let recents = model.recentStickers(matching: query)
+            if !recents.isEmpty {
+                header("Recent")
+                LazyVGrid(columns: stickerColumns, spacing: 8) {
+                    ForEach(recents, id: \.mediaSource.url) { image in
+                        // A recent entry may be an old upload of a Billie sticker (from when Billie was orange):
+                        // show and send the current one with that name instead.
+                        if let billie = BillieImages.stickers.first(where: { $0.shortcode == image.shortcode }) {
+                            billieStickerButton(billie)
+                        } else {
+                            packStickerButton(image)
+                        }
+                    }
+                }
+            }
+
+            let billie = model.billieStickers(matching: query)
+            if !billie.isEmpty {
+                header("billie-stickers")
+                LazyVGrid(columns: stickerColumns, spacing: 8) {
+                    ForEach(billie) { image in
+                        billieStickerButton(image)
+                    }
+                }
+            }
+
+            ForEach(model.stickerPacks(matching: query)) { pack in
+                header(pack.displayName ?? L10n.commonStickers)
+                LazyVGrid(columns: stickerColumns, spacing: 8) {
+                    ForEach(pack.images, id: \.shortcode) { image in
+                        packStickerButton(image)
+                    }
+                }
+            }
+        }
+        .padding(.horizontal, 14)
+        .padding(.bottom, 20)
+    }
+
+    private var stickerSize: CGFloat { isPanel ? 96 : 76 }
+
+    private func billieStickerButton(_ image: BillieImage) -> some View {
+        BillieHoverCell(help: image.body, cornerRadius: 12) {
+            send(.billie(image))
+        } label: {
+            BillieLocalImage(image: image).frame(width: stickerSize, height: stickerSize).padding(6)
+        }
+        .accessibilityLabel(L10n.a11ySendSticker(image.body))
+    }
+
     private func packStickerButton(_ image: ImagePack.Image) -> some View {
-        Button { send(.pack(image)) } label: {
+        BillieHoverCell(help: image.body, cornerRadius: 12) {
+            send(.pack(image))
+        } label: {
             LoadableImage(mediaSource: image.mediaSource, mediaProvider: mediaProvider,
                           transformer: { $0.scaledToFit() }, placeholder: { Color.clear })
-                .frame(width: 76, height: 76)
+                .frame(width: stickerSize, height: stickerSize)
+                .padding(6)
         }
         .accessibilityLabel(L10n.a11ySendSticker(image.body))
     }
 
     private func send(_ choice: BillieStickerChoice) {
         onSendSticker(choice)
-        dismiss()
+        close()
     }
 
     // MARK: - GIFs
@@ -250,20 +402,21 @@ struct BillieExpressionSheet: View {
                 .frame(maxWidth: .infinity)
                 .padding(.top, 8)
         }
-        .padding(.horizontal, 12)
+        .padding(.horizontal, 14)
         .padding(.bottom, 20)
     }
 
     private func gifGrid(_ gifs: [BillieGIF]) -> some View {
-        LazyVGrid(columns: [GridItem(.flexible(), spacing: 6), GridItem(.flexible(), spacing: 6)], spacing: 6) {
+        LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
             ForEach(gifs) { gif in
                 Button {
                     onSendGIF(gif)
-                    dismiss()
+                    close()
                 } label: {
                     gifCell(gif)
                 }
                 .buttonStyle(.plain)
+                .help(gif.title)
                 .contextMenu {
                     Button {
                         Task { await model.toggleFavourite(gif) }
@@ -290,19 +443,43 @@ struct BillieExpressionSheet: View {
                 BillieAnimatedImage(url: gif.previewURL)
             }
         }
-        .frame(height: 110)
+        .frame(height: isPanel ? 130 : 110)
         .frame(maxWidth: .infinity)
-        .clipShape(RoundedRectangle(cornerRadius: 8))
+        .clipShape(RoundedRectangle(cornerRadius: 10))
         .contentShape(Rectangle())
     }
 
     private func header(_ title: String) -> some View {
         Text(title)
-            .font(.compound.bodySMSemibold)
-            .foregroundStyle(.compound.textSecondary)
+            .font(.compound.bodyLGSemibold)
+            .foregroundStyle(.compound.textPrimary)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.top, 10)
+            .padding(.top, 14)
+            .padding(.bottom, 6)
             .padding(.leading, 4)
+    }
+}
+
+/// A picker cell that highlights under the pointer and shows its name as a tooltip (Billie Chat's hover).
+private struct BillieHoverCell<Label: View>: View {
+    let help: String
+    var cornerRadius: CGFloat = 8
+    let action: () -> Void
+    @ViewBuilder let label: () -> Label
+    @State private var isHovered = false
+
+    var body: some View {
+        Button(action: action) {
+            label()
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 4)
+                .background(RoundedRectangle(cornerRadius: cornerRadius)
+                    .fill(isHovered ? Color.compound.bgSubtleSecondary : Color.clear))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { isHovered = $0 }
+        .help(help)
     }
 }
 

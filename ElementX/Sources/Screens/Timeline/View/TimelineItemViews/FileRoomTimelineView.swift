@@ -26,6 +26,7 @@ struct FileRoomTimelineView: View {
                                          thumbnailSource: timelineItem.content.thumbnailSource) {
                 context?.send(viewAction: .mediaTapped(itemID: timelineItem.id))
             }
+            .billieDragToFinder(source: timelineItem.content.source, filename: timelineItem.content.filename, mediaProvider: context?.mediaProvider)
             .accessibilityLabel(L10n.commonFile)
         }
     }

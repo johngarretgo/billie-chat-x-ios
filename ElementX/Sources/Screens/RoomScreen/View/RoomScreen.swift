@@ -327,6 +327,7 @@ struct RoomScreen: View {
         // as the latter disables interaction in the action button for rooms with long names
         ToolbarItem(placement: .principal) {
             RoomHeaderView(roomName: context.viewState.roomTitle,
+                           roomSubtitle: ProcessInfo.processInfo.isRunningOnMac ? context.viewState.billieTopic : nil,
                            roomAvatar: context.viewState.roomAvatar,
                            dmRecipientDetails: context.viewState.dmRecipientDetails,
                            roomHistorySharingState: context.viewState.roomHistorySharingState,
@@ -335,6 +336,7 @@ struct RoomScreen: View {
             }
             .disabled(isMessageSelectionActive) // The room details would cover the selection.
         }
+        .backportSharedBackgroundVisibility(ProcessInfo.processInfo.isRunningOnMac ? .hidden : .automatic)
         
         if isMessageSelectionActive {
             TimelineMessageSelectionToolbar {

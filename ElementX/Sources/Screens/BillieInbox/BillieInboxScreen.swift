@@ -21,9 +21,16 @@ struct BillieInboxScreen: View {
     let mediaProvider: MediaProviderProtocol?
     let onSelectRoom: (String) -> Void
 
-    @State private var tab: Tab = .mentions
+    @State private var tab: Tab
     @State private var mentions = BillieMentions()
     @Environment(\.dismiss) private var dismiss
+
+    init(invites: [HomeScreenRoom], mediaProvider: MediaProviderProtocol?, initialTab: Tab = .mentions, onSelectRoom: @escaping (String) -> Void) {
+        self.invites = invites
+        self.mediaProvider = mediaProvider
+        self.onSelectRoom = onSelectRoom
+        _tab = State(initialValue: initialTab)
+    }
 
     var body: some View {
         NavigationStack {

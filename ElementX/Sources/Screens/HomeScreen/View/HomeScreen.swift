@@ -18,6 +18,7 @@ struct HomeScreen: View {
     
     @State private var scrollViewAdapter = ScrollViewAdapter()
     @State private var isPresentingInbox = false
+    @State private var inboxInitialTab: BillieInboxScreen.Tab = .mentions
     @AppStorage("billie.favouritesSectionHidden") private var isFavouritesSectionHidden = false
     
     @Namespace private var navigationTransitionNamespace
@@ -51,12 +52,17 @@ struct HomeScreen: View {
             }
             .sheet(isPresented: $isPresentingInbox) {
                 BillieInboxScreen(invites: context.viewState.visibleRooms.filter { $0.inviter != nil },
-                                  mediaProvider: context.mediaProvider) { roomID in
+                                  mediaProvider: context.mediaProvider,
+                                  initialTab: inboxInitialTab) { roomID in
                     context.send(viewAction: .selectRoom(roomIdentifier: roomID))
                 }
             }
-            .onReceive(NotificationCenter.default.publisher(for: BillieTabSwitcher.openInbox)) { _ in
+            .onReceive(NotificationCenter.default.publisher(for: BillieTabSwitcher.openInbox)) { notification in
+                inboxInitialTab = (notification.userInfo?["tab"] as? String).flatMap(BillieInboxScreen.Tab.init(rawValue:)) ?? .mentions
                 isPresentingInbox = true
+            }
+            .onChange(of: context.viewState.selectedRoomID, initial: true) {
+                if ProcessInfo.processInfo.isRunningOnMac { BillieMacRail.shared.selectedRoomID = context.viewState.selectedRoomID }
             }
             .onAppear { context.send(viewAction: .screenAppeared) }
             .onChange(of: context.viewState.visibleRooms, initial: true) { updateMacRail() }
@@ -80,7 +86,8 @@ struct HomeScreen: View {
         // On the Mac the buttons sit at the trailing edge of the chat list instead (user's request).
         if ProcessInfo.processInfo.isRunningOnMac {
             ToolbarItem(placement: Compound.supportsGlass ? .title : .principal) {
-                BillieScreenHeader(title: title, tab: .chats, avatar: EmptyView(), buttons: EmptyView()) // The rail has the avatar.
+                BillieScreenHeader(title: title, tab: .chats, spaceSettingsID: BillieMacRail.shared.selectedSpaceID,
+                                   avatar: EmptyView(), buttons: EmptyView()) // The rail has the avatar.
             }
             .backportSharedBackgroundVisibility(.hidden)
             ToolbarItem(placement: .primaryAction) {

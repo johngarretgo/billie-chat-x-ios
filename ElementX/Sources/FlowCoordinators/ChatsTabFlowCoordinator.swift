@@ -317,12 +317,31 @@ class ChatsTabFlowCoordinator: FlowCoordinatorProtocol {
         }
     }
     
+    /// Billie Chat X: where the next Start chat flow begins (the Mac rail's + menu can open Create room directly).
+    private var billieStartChatEntryPoint: StartChatFlowCoordinatorEntryPoint = .startChat
+    
     private func setupObservers() {
         // Billie Chat X: Start chat from the lobby, only from the plain chat list (other states have no such transition).
         NotificationCenter.default.publisher(for: BillieLobbyAction.startChat)
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in
                 guard let self, case .roomList = stateMachine.state else { return }
+                stateMachine.processEvent(.startStartChatFlow)
+            }
+            .store(in: &cancellables)
+        NotificationCenter.default.publisher(for: BillieLobbyAction.goToLobby)
+            .filter { $0.object as? String == "chats" }
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in
+                guard let self, case .roomList = stateMachine.state else { return }
+                stateMachine.processEvent(.deselectRoom)
+            }
+            .store(in: &cancellables)
+        NotificationCenter.default.publisher(for: BillieLobbyAction.createRoom)
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in
+                guard let self, case .roomList = stateMachine.state else { return }
+                billieStartChatEntryPoint = .createRoom
                 stateMachine.processEvent(.startStartChatFlow)
             }
             .store(in: &cancellables)
@@ -609,7 +628,9 @@ class ChatsTabFlowCoordinator: FlowCoordinatorProtocol {
     
     private func startStartChatFlow(animated: Bool) {
         let navigationStackCoordinator = NavigationStackCoordinator()
-        let coordinator = StartChatFlowCoordinator(entryPoint: .startChat,
+        let entryPoint = billieStartChatEntryPoint
+        billieStartChatEntryPoint = .startChat
+        let coordinator = StartChatFlowCoordinator(entryPoint: entryPoint,
                                                    userDiscoveryService: UserDiscoveryService(clientProxy: userSession.clientProxy),
                                                    navigationStackCoordinator: navigationStackCoordinator,
                                                    flowParameters: flowParameters)
