@@ -16,7 +16,9 @@ extension View {
     /// - Parameter hasSearchBar: Whether or not the navigation bar contains a search bar (so that
     /// the bloom can be sized appropriately).
     @ViewBuilder func toolbarBloom(hasSearchBar: Bool) -> some View {
-        if #available(iOS 26, *) {
+        if ProcessInfo.processInfo.isRunningOnMac {
+            self // Billie Chat X for Mac: no green bloom behind the header (user's request).
+        } else if #available(iOS 26, *) {
             modifier(BloomModifier(hasSearchBar: hasSearchBar))
         } else {
             modifier(OldBloomModifier(hasSearchBar: hasSearchBar))

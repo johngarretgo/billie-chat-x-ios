@@ -147,12 +147,21 @@ class SpaceFlowCoordinator: FlowCoordinatorProtocol {
     /// Billie Chat X for Mac: the space name in the chat list header asked for this space's settings.
     private func openSettingsIfRequested() {
         let spaceID = entryPoint.spaceID
-        guard BillieSpaceSettings.takeRequest(for: spaceID) else { return }
-        billieOpenedForSettings = true
+        guard let request = BillieSpaceSettings.takeRequest(for: spaceID) else { return }
+        billieOpenedForSettings = request == .settings
         Task {
             guard case .joined(let roomProxy) = await flowParameters.userSession.clientProxy.roomForIdentifier(spaceID),
                   stateMachine.state == .space else { return } // The user may have moved on while the room loaded.
-            stateMachine.tryEvent(.startSettingsFlow, userInfo: roomProxy)
+            switch request {
+            case .settings:
+                stateMachine.tryEvent(.startSettingsFlow, userInfo: roomProxy)
+            case .members:
+                stateMachine.tryEvent(.startMembersFlow, userInfo: roomProxy)
+            case .invite:
+                stateMachine.tryEvent(.startMembersFlow, userInfo: roomProxy)
+                try? await Task.sleep(for: .milliseconds(600))
+                membersFlowCoordinator?.billiePresentInvite()
+            }
         }
     }
     

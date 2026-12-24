@@ -106,7 +106,7 @@ struct TimelineItemBubbledStylerView<Content: View>: View {
         Text(timelineItem.timestamp.formattedTime())
             .font(font)
             .foregroundStyle(.compound.textSecondary)
-            .help(timelineItem.timestamp.formatted(date: .complete, time: .shortened))
+            .billieTimeTooltip(timelineItem.timestamp)
     }
     
     private var showsHoverToolbar: Bool {
@@ -177,6 +177,7 @@ struct TimelineItemBubbledStylerView<Content: View>: View {
             if shouldShowSenderDetails {
                 TimelineSenderAvatarView(timelineItem: timelineItem)
                     .accessibilityHidden(true)
+                    .modifier(BillieMacOnly { $0.billieHoverLift() })
                     .onTapGesture {
                         context.send(viewAction: .tappedOnSenderDetails(sender: timelineItem.sender))
                     }
@@ -212,9 +213,9 @@ struct TimelineItemBubbledStylerView<Content: View>: View {
     
     private var compactHeader: some View {
         HStack(spacing: 6) {
-            Text(timelineItem.sender.displayName ?? timelineItem.sender.id)
-                .font(BillieMacLayout.isMac ? .compound.bodyLGSemibold : .compound.bodyMDSemibold)
-                .foregroundStyle(.compound.decorativeColor(for: timelineItem.sender.id).text)
+            BillieHoverUnderlineText(text: timelineItem.sender.displayName ?? timelineItem.sender.id,
+                                     font: BillieMacLayout.isMac ? .compound.bodyLGSemibold : .compound.bodyMDSemibold,
+                                     color: .compound.decorativeColor(for: timelineItem.sender.id).text)
             if let statusEmoji = timelineItem.sender.status.displayed?.emoji {
                 Text(String(statusEmoji))
                     .font(BillieMacLayout.isMac ? .compound.bodyLGSemibold : .compound.bodyMDSemibold)

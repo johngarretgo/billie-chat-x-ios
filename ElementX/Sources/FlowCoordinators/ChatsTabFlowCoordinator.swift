@@ -336,8 +336,13 @@ class ChatsTabFlowCoordinator: FlowCoordinatorProtocol {
                 // Close what the detail column shows; other states would hit the error handler.
                 guard let self, case .roomList(let detailState) = stateMachine.state else { return }
                 switch detailState {
-                case .room: stateMachine.processEvent(.deselectRoom)
-                case .space: stateMachine.processEvent(.finishedSpaceFlow)
+                case .room:
+                    // A space's settings open as a room flow; let it tidy its stack first (Lobby did nothing there).
+                    roomFlowCoordinator?.clearRoute(animated: false)
+                    stateMachine.processEvent(.deselectRoom)
+                case .space:
+                    spaceFlowCoordinator?.clearRoute(animated: false)
+                    stateMachine.processEvent(.finishedSpaceFlow)
                 case nil: break
                 }
             }

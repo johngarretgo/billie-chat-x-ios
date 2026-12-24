@@ -84,6 +84,12 @@ final class RoomMembersFlowCoordinator: FlowCoordinatorProtocol {
         configureStateMachine()
     }
     
+    /// Billie Chat X: opens the invite screen from the members list (the space menu's Invite).
+    func billiePresentInvite() {
+        guard stateMachine.state == .roomMembersList else { return }
+        stateMachine.tryEvent(.presentInviteUsersScreen)
+    }
+    
     func start(animated: Bool) {
         switch entryPoint {
         case .roomMember(let userID):

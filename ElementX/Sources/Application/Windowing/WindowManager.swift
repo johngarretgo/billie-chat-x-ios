@@ -259,14 +259,18 @@ private extension UIWindowScene {
     func resizeWindowOnMac(to size: CGSize) {
         // Hackity hack 🔨
         guard ProcessInfo.processInfo.isRunningOnMac, let sizeRestrictions else { return }
+        // Billie Chat X for Mac: copy the limits first. `UISceneSizeRestrictions` is a class, so restoring from the same
+        // object put back the pinned size and the window could no longer be resized.
+        let minimumSize = sizeRestrictions.minimumSize
+        let maximumSize = sizeRestrictions.maximumSize
         
-        self.sizeRestrictions?.minimumSize = size
-        self.sizeRestrictions?.maximumSize = size
+        sizeRestrictions.minimumSize = size
+        sizeRestrictions.maximumSize = size
         
         Task {
             try? await Task.sleep(for: .milliseconds(100))
-            self.sizeRestrictions?.minimumSize = sizeRestrictions.minimumSize
-            self.sizeRestrictions?.maximumSize = sizeRestrictions.maximumSize
+            sizeRestrictions.minimumSize = minimumSize
+            sizeRestrictions.maximumSize = maximumSize
         }
     }
 }

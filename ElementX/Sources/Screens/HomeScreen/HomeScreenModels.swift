@@ -123,6 +123,8 @@ struct HomeScreenViewState: BindableState {
     
     var shouldShowSpaceFilters = false
     var selectedSpaceFilter: SpaceServiceFilter?
+    /// Billie Chat X for Mac: the selected space's sub-spaces, whose chats the list groups under their name.
+    var billieSubspaces: [SpaceServiceFilter] = []
     
     /// Inline room list search is disabled when the dedicated global search tab is shown instead (see `UserSessionFlowCoordinator`).
     var isRoomListSearchEnabled = true

@@ -52,7 +52,9 @@ struct RoomListFiltersView: View {
                 }
             }
             .scrollIndicators(.hidden)
-            .padding(.vertical, 12)
+            // Billie Chat X for Mac: closer to the header pills above (user's request).
+            .padding(.top, ProcessInfo.processInfo.isRunningOnMac ? 2 : 12)
+            .padding(.bottom, 12)
             .padding(.bottom, -macScrollBarPadding)
         }
     }

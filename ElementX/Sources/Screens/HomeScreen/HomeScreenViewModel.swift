@@ -157,6 +157,25 @@ class HomeScreenViewModel: HomeScreenViewModelType, HomeScreenViewModelProtocol 
             .store(in: &cancellables)
         
         if ProcessInfo.processInfo.isRunningOnMac {
+            spaceFilterSubject
+                .combineLatest(userSession.clientProxy.spaceService.spaceFilterPublisher)
+                .map { selected, filters -> [SpaceServiceFilter] in
+                    guard let selected else { return [] }
+                    var seen = Set<String>()
+                    return filters.filter { filter in
+                        filter.level == selected.level + 1 && selected.descendants.contains(filter.room.id) && seen.insert(filter.room.id).inserted
+                    }
+                }
+                .receive(on: DispatchQueue.main)
+                .weakAssign(to: \.state.billieSubspaces, on: self)
+                .store(in: &cancellables)
+            userSession.clientProxy.spaceService.spaceFilterPublisher
+                .receive(on: DispatchQueue.main)
+                .sink { filters in BillieMacRail.knownSpaceIDs = Set(filters.map(\.room.id)) }
+                .store(in: &cancellables)
+        }
+        
+        if ProcessInfo.processInfo.isRunningOnMac {
             setUpMacRail()
         }
         

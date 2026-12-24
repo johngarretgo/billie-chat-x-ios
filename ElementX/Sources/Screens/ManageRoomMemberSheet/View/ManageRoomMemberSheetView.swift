@@ -10,6 +10,7 @@ import Compound
 import SwiftUI
 
 struct ManageRoomMemberSheetView: View {
+    @Environment(\.dismiss) private var dismiss
     @Bindable var context: ManageRoomMemberSheetViewModelType.Context
     
     var body: some View {
@@ -76,6 +77,13 @@ struct ManageRoomMemberSheetView: View {
             }
         }
         .compoundList()
+        // Billie Chat X for Mac: sheets can't be swiped away there.
+        .overlay(alignment: .topTrailing) {
+            if ProcessInfo.processInfo.isRunningOnMac {
+                BillieSheetCloseButton { dismiss() }
+                    .padding(16)
+            }
+        }
         .scrollBounceBehavior(.basedOnSize)
         .presentationDragIndicator(.visible)
         .presentationDetents([.large, .fraction(0.67)]) // Maybe find a way to use the ideal height somehow?

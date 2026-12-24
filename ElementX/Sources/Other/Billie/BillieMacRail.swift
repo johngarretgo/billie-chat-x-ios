@@ -27,9 +27,19 @@ final class BillieMacRail {
     var newRoom: (() -> Void)?
     var showSettings: (() -> Void)?
 
+    /// Every space seen in the rail's spaces and their sub-spaces (set by the chat list).
+    static var knownSpaceIDs = Set<String>()
+    
     var visibleSpaces: [SpaceServiceFilter] {
         spaces.filter { !BillieHiddenSpaces.shared.ids.contains($0.room.id) }
     }
+    
+    var hiddenSpaces: [SpaceServiceFilter] {
+        spaces.filter { BillieHiddenSpaces.shared.ids.contains($0.room.id) }
+    }
+    
+    /// Whether the rail also shows the hidden spaces (dimmed), after the toggle under the spaces.
+    var showsHiddenSpaces = false
     
     // MARK: - Last chat per space (as in Billie Chat)
     
@@ -41,14 +51,16 @@ final class BillieMacRail {
     /// Remembers the chat opened in the current space (or All Chats).
     func rememberSelectedRoom(_ roomID: String?) {
         selectedRoomID = roomID
-        guard let roomID else { return }
+        // Space settings open like a chat; don't reopen them on the next visit to the space.
+        guard let roomID, !Self.knownSpaceIDs.contains(roomID) else { return }
         lastRoomByScope[scopeKey] = roomID
         UserDefaults.standard.set(lastRoomByScope, forKey: Self.lastRoomsKey)
     }
     
     /// After a space switch, reopens the chat last open there, or its lobby.
     func restoreRoomForCurrentScope() {
-        if let roomID = lastRoomByScope[scopeKey] {
+        // A space saved here by older builds (its settings opened like a chat) showed Element X's space page; use the lobby.
+        if let roomID = lastRoomByScope[scopeKey], !Self.knownSpaceIDs.contains(roomID) {
             if roomID != selectedRoomID { openRoom?(roomID) }
         } else {
             NotificationCenter.default.post(name: BillieLobbyAction.goToLobby, object: "chats")
@@ -58,6 +70,7 @@ final class BillieMacRail {
 
 struct BillieMacRailView: View {
     @State private var rail = BillieMacRail.shared
+    @State private var isShowingNewMenu = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -74,6 +87,14 @@ struct BillieMacRailView: View {
                     }
                     ForEach(rail.visibleSpaces) { space in
                         spaceButton(space)
+                    }
+                    if !rail.hiddenSpaces.isEmpty {
+                        hiddenSpacesToggle
+                        if rail.showsHiddenSpaces {
+                            ForEach(rail.hiddenSpaces) { space in
+                                spaceButton(space, isHidden: true)
+                            }
+                        }
                     }
                     newMenu
                 }
@@ -134,7 +155,33 @@ struct BillieMacRailView: View {
         .help(room.name)
     }
 
-    private func spaceButton(_ space: SpaceServiceFilter) -> some View {
+    /// A small chevron after the spaces that shows or hides the hidden ones.
+    private var hiddenSpacesToggle: some View {
+        Button {
+            withAnimation(.elementDefault) { rail.showsHiddenSpaces.toggle() }
+        } label: {
+            HStack(spacing: 3) {
+                Image(systemName: rail.showsHiddenSpaces ? "eye.slash" : "eye")
+                    .font(.system(size: 11, weight: .semibold))
+                Text("\(rail.hiddenSpaces.count)")
+                    .font(.compound.bodyXSSemibold)
+                Image(systemName: "chevron.down")
+                    .font(.system(size: 9, weight: .bold))
+                    .rotationEffect(.degrees(rail.showsHiddenSpaces ? 180 : 0))
+            }
+            .foregroundStyle(.compound.textSecondary)
+            .padding(.horizontal, 8)
+            .frame(height: 22)
+            .background(Capsule().fill(Color.compound.bgCanvasDefault))
+            .overlay(Capsule().stroke(Color.compound.borderInteractiveSecondary, lineWidth: 1))
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .help(rail.showsHiddenSpaces ? "Hide hidden spaces" : "Show hidden spaces")
+        .accessibilityLabel(rail.showsHiddenSpaces ? "Hide hidden spaces" : "Show \(rail.hiddenSpaces.count) hidden spaces")
+    }
+    
+    private func spaceButton(_ space: SpaceServiceFilter, isHidden: Bool = false) -> some View {
         let isSelected = rail.selectedSpaceID == space.room.id
         return Button {
             BillieTabSwitcher.select(.chats)
@@ -145,8 +192,12 @@ struct BillieMacRailView: View {
                             mediaProvider: rail.mediaProvider)
                 .padding(3)
                 .background(RoundedRectangle(cornerRadius: 12).stroke(isSelected ? Color.compound.iconPrimary : .clear, lineWidth: 2))
+                .opacity(isHidden ? 0.55 : 1)
         }
         .buttonStyle(.plain)
+        .contextMenu {
+            BillieSpaceActions.menuItems(spaceID: space.room.id, roomIDs: space.descendants, isHidden: isHidden, includesLeave: false)
+        }
         .accessibilityLabel(space.room.name)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
         .help(space.room.name)
@@ -154,25 +205,27 @@ struct BillieMacRailView: View {
 
     /// The + button: Start chat, Create room or Create space (user's request).
     private var newMenu: some View {
-        Menu {
-            Button { rail.newRoom?() } label: { Label(L10n.actionStartChat, icon: \.chatNew) }
-            Button { BillieLobbyAction.post(BillieLobbyAction.createRoom) } label: { Label("Create room", icon: \.room) }
-            Button {
-                // Spaces are created from the Spaces tab's flow, so show that tab first.
-                BillieTabSwitcher.select(.spaces)
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { BillieLobbyAction.post(BillieLobbyAction.createSpace) }
-            } label: { Label("Create space", icon: \.space) }
-        } label: {
+        Button { isShowingNewMenu = true } label: {
             CompoundIcon(\.plus, size: .custom(BillieMacLayout.toolbarIconSize), relativeTo: .compound.bodyLG)
                 .foregroundStyle(.compound.iconPrimary)
                 .frame(width: 50, height: 50)
                 .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.compound.borderInteractiveSecondary, lineWidth: 1))
                 .contentShape(Rectangle())
         }
-        .menuStyle(.button)
-        .menuIndicator(.hidden)
         .buttonStyle(.plain)
-        .fixedSize()
+        .popover(isPresented: $isShowingNewMenu, arrowEdge: .trailing) {
+            BillieNewMenu { choice in
+                isShowingNewMenu = false
+                switch choice {
+                case .startChat: rail.newRoom?()
+                case .createRoom: BillieLobbyAction.post(BillieLobbyAction.createRoom)
+                case .createSpace:
+                    // Spaces are created from the Spaces tab's flow, so show that tab first.
+                    BillieTabSwitcher.select(.spaces)
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { BillieLobbyAction.post(BillieLobbyAction.createSpace) }
+                }
+            }
+        }
         .accessibilityLabel("New")
         .help("Start chat, create room or create space")
     }
@@ -192,5 +245,47 @@ struct BillieMacRailView: View {
         .accessibilityLabel(label)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
         .help(label)
+    }
+}
+
+/// Billie Chat X for Mac: the + button's choices, each with an icon and a line saying what it does.
+struct BillieNewMenu: View {
+    enum Choice { case startChat, createRoom, createSpace }
+    
+    let onSelect: (Choice) -> Void
+    
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            row(.startChat, icon: \.chatNew, tint: .compound.iconAccentPrimary, title: L10n.actionStartChat, detail: "Message someone directly")
+            row(.createRoom, icon: \.room, tint: Color(red: 0.2, green: 0.5, blue: 0.95), title: "Create room", detail: "A group chat on a topic")
+            row(.createSpace, icon: \.space, tint: Color(red: 0.55, green: 0.35, blue: 0.9), title: "Create space", detail: "Group rooms for a team")
+        }
+        .padding(8)
+        .frame(width: 280)
+        .presentationCompactAdaptation(.popover)
+    }
+    
+    private func row(_ choice: Choice, icon: KeyPath<CompoundIcons, Image>, tint: Color, title: String, detail: String) -> some View {
+        Button { onSelect(choice) } label: {
+            HStack(spacing: 12) {
+                CompoundIcon(icon, size: .small, relativeTo: .compound.bodyLG)
+                    .foregroundStyle(tint)
+                    .frame(width: 36, height: 36)
+                    .background(RoundedRectangle(cornerRadius: 10).fill(tint.opacity(0.12)))
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(title)
+                        .font(.compound.bodyMDSemibold)
+                        .foregroundStyle(.compound.textPrimary)
+                    Text(detail)
+                        .font(.compound.bodySM)
+                        .foregroundStyle(.compound.textSecondary)
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 8)
+            .padding(.vertical, 6)
+            .contentShape(RoundedRectangle(cornerRadius: 10))
+        }
+        .buttonStyle(BillieHoverButtonStyle())
     }
 }

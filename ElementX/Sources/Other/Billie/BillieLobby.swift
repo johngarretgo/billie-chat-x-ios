@@ -66,6 +66,9 @@ final class BillieLobbyModel {
     private(set) var scopeSpaceName: String?
     /// The scoped space's own rooms and subspaces, joined or not (Billie Chat's space lobby).
     private(set) var spaceRooms = [SpaceServiceRoom]()
+    /// Rooms of each joined sub-space, keyed by its ID, for its own section (as in Billie Chat).
+    private(set) var subspaceRooms = [String: [SpaceServiceRoom]]()
+    @ObservationIgnored private var subspaceLists = [String: SpaceRoomListProxyProtocol]()
     /// Whether you can add rooms to, or remove them from, the scoped space.
     private(set) var canEditScope = false
     @ObservationIgnored private let clientProxy: ClientProxyProtocol?
@@ -158,6 +161,8 @@ final class BillieLobbyModel {
         spaceRoomsCancellables.removeAll()
         spaceRoomList = nil
         spaceRooms = []
+        subspaceRooms = [:]
+        subspaceLists = [:]
         canEditScope = false
         guard let clientProxy, let spaceID = scopeSpaceID else { return }
         Task { [weak self] in
@@ -167,7 +172,10 @@ final class BillieLobbyModel {
             spaceRoomList = list
             list.spaceRoomsPublisher
                 .receive(on: DispatchQueue.main)
-                .sink { [weak self] rooms in self?.spaceRooms = rooms }
+                .sink { [weak self] rooms in
+                    self?.spaceRooms = rooms
+                    self?.loadSubspaces(rooms)
+                }
                 .store(in: &spaceRoomsCancellables)
             // Keep paginating until the whole space is listed.
             list.paginationStatePublisher
@@ -179,6 +187,38 @@ final class BillieLobbyModel {
             let editable = await spaceService.editableSpaces()
             if scopeSpaceID == spaceID { canEditScope = editable.contains { $0.id == spaceID } }
         }
+    }
+    
+    private func loadSubspaces(_ rooms: [SpaceServiceRoom]) {
+        guard let clientProxy, let scope = scopeSpaceID else { return }
+        for subspace in rooms where subspace.isSpace && subspace.state == .joined && subspaceLists[subspace.id] == nil {
+            Task { [weak self] in
+                guard case .success(let list) = await clientProxy.spaceService.spaceRoomList(spaceID: subspace.id),
+                      let self, scopeSpaceID == scope, subspaceLists[subspace.id] == nil else { return }
+                subspaceLists[subspace.id] = list
+                list.spaceRoomsPublisher
+                    .receive(on: DispatchQueue.main)
+                    .sink { [weak self] rooms in self?.subspaceRooms[subspace.id] = rooms }
+                    .store(in: &spaceRoomsCancellables)
+                list.paginationStatePublisher
+                    .receive(on: DispatchQueue.main)
+                    .sink { state in
+                        if case .idle(endReached: false) = state { Task { await list.paginate() } }
+                    }
+                    .store(in: &spaceRoomsCancellables)
+            }
+        }
+    }
+    
+    /// The open space itself, for Leave Space.
+    var scopeSpaceRoom: SpaceServiceRoom? {
+        scopeSpaceID.flatMap { filter(forSpaceID: $0)?.room }
+    }
+    
+    /// Every room in the open space and its sub-spaces, for Mark as Read.
+    var scopeRoomIDs: Set<String> {
+        guard let scopeSpaceID else { return [] }
+        return filter(forSpaceID: scopeSpaceID)?.descendants ?? Set(spaceRooms.map(\.id))
     }
     
     private func recomputeChats() {
@@ -238,6 +278,8 @@ struct BillieLobbyScreen: View {
     let model: BillieLobbyModel
     var now = Date.now
     @State private var roomsCollapsed = false
+    @State private var collapsedSubspaces = Set<String>()
+    @State private var isConfirmingLeaveScope = false
     @State private var pendingLeave: SpaceServiceRoom?
     @State private var pendingRemoval: SpaceServiceRoom?
 
@@ -258,6 +300,8 @@ struct BillieLobbyScreen: View {
             }
         }
         .background(Color.compound.bgCanvasDefault.ignoresSafeArea())
+        // Billie Chat X for Mac: no empty bar above the page, so it starts level with the chat list's pills.
+        .toolbar(Self.isMac ? .hidden : .automatic, for: .navigationBar)
         .confirmationDialog(pendingLeave.map { "Leave \($0.name)?" } ?? "",
                             isPresented: Binding(get: { pendingLeave != nil }, set: { if !$0 { pendingLeave = nil } }),
                             titleVisibility: .visible) {
@@ -330,7 +374,48 @@ struct BillieLobbyScreen: View {
                     .foregroundStyle(.compound.iconPrimary)
             }
         }
-        .padding(.top, 14)
+        .overlay(alignment: .trailing) {
+            if Self.isMac, model.kind == .chats, let spaceID = model.scopeSpaceID {
+                scopeButtons(spaceID: spaceID)
+            }
+        }
+        .padding(.top, Self.isMac ? 12 : 14)
+    }
+
+    /// Billie Chat X for Mac: a space lobby's Members button and ⋯ menu (Invite, Space Settings, Leave Space), as in Billie Chat.
+    private func scopeButtons(spaceID: String) -> some View {
+        HStack(spacing: 6) {
+            Button { BillieSpaceSettings.open(spaceID: spaceID, request: .members) } label: {
+                CompoundIcon(\.user, size: .medium, relativeTo: .compound.bodyLG)
+                    .foregroundStyle(.compound.iconPrimary)
+                    .frame(width: 36, height: 32)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(BillieHoverButtonStyle())
+            .help("Members")
+            .accessibilityLabel("Members")
+            Menu {
+                Button { BillieSpaceSettings.open(spaceID: spaceID, request: .invite) } label: { Label("Invite", systemImage: "person.badge.plus") }
+                Button { BillieSpaceSettings.open(spaceID: spaceID) } label: { Label("Space Settings", systemImage: "gearshape") }
+                Divider()
+                Button(role: .destructive) { isConfirmingLeaveScope = true } label: { Label("Leave Space", systemImage: "rectangle.portrait.and.arrow.right") }
+            } label: {
+                CompoundIcon(\.overflowHorizontal, size: .medium, relativeTo: .compound.bodyLG)
+                    .foregroundStyle(.compound.iconPrimary)
+                    .frame(width: 36, height: 32)
+                    .contentShape(Rectangle())
+            }
+            .menuStyle(.button)
+            .menuIndicator(.hidden)
+            .buttonStyle(BillieHoverButtonStyle())
+            .fixedSize()
+            .help("More options")
+        }
+        .confirmationDialog("Leave \(model.scopeSpaceName ?? "this space")?", isPresented: $isConfirmingLeaveScope, titleVisibility: .visible) {
+            Button("Leave", role: .destructive) {
+                if let room = model.scopeSpaceRoom { Task { _ = await model.leave(room) } }
+            }
+        }
     }
 
     private var hero: some View {
@@ -522,18 +607,74 @@ struct BillieLobbyScreen: View {
                 }
             }
             if !roomsCollapsed {
-                if model.spaceRooms.isEmpty {
+                let rooms = Self.isMac ? model.spaceRooms.filter { !($0.isSpace && $0.state == .joined) } : model.spaceRooms
+                if rooms.isEmpty {
                     empty("No rooms in this space yet.")
                 } else {
-                    VStack(spacing: 0) {
-                        ForEach(model.spaceRooms, id: \.id) { room in
-                            spaceRoomRow(room)
-                            if room.id != model.spaceRooms.last?.id {
-                                Divider().padding(.leading, 70)
-                            }
-                        }
+                    roomCard(rooms)
+                }
+            }
+            // Billie Chat X for Mac: each joined sub-space gets its own section with its rooms, as in Billie Chat.
+            if Self.isMac {
+                ForEach(model.spaceRooms.filter { $0.isSpace && $0.state == .joined }, id: \.id) { subspace in
+                    subspaceSection(subspace)
+                }
+            }
+        }
+    }
+    
+    private func roomCard(_ rooms: [SpaceServiceRoom]) -> some View {
+        VStack(spacing: 0) {
+            ForEach(rooms, id: \.id) { room in
+                spaceRoomRow(room)
+                if room.id != rooms.last?.id {
+                    Divider().padding(.leading, 70)
+                }
+            }
+        }
+        .modifier(BillieLobbyCard())
+    }
+    
+    private func subspaceSection(_ subspace: SpaceServiceRoom) -> some View {
+        let isCollapsed = collapsedSubspaces.contains(subspace.id)
+        let rooms = model.subspaceRooms[subspace.id] ?? []
+        return VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 8) {
+                Button {
+                    withAnimation(.elementDefault) {
+                        if isCollapsed { collapsedSubspaces.remove(subspace.id) } else { collapsedSubspaces.insert(subspace.id) }
                     }
-                    .modifier(BillieLobbyCard())
+                } label: {
+                    HStack(spacing: 8) {
+                        RoomAvatarImage(avatar: subspace.avatar, avatarSize: .custom(26), mediaProvider: model.mediaProvider)
+                        Text(subspace.name).font(.compound.headingSMSemibold)
+                        CompoundIcon(isCollapsed ? \.chevronRight : \.chevronDown, size: .small, relativeTo: .compound.bodyLG)
+                    }
+                    .foregroundStyle(.compound.textPrimary)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                Spacer()
+                Menu {
+                    spaceRoomMenu(subspace, isJoined: true)
+                } label: {
+                    CompoundIcon(\.overflowHorizontal, size: .medium, relativeTo: .compound.bodyLG)
+                        .foregroundStyle(.compound.iconSecondary)
+                        .frame(width: 40, height: 32)
+                        .contentShape(Rectangle())
+                }
+                .menuStyle(.button)
+                .menuIndicator(.hidden)
+                .buttonStyle(BillieHoverButtonStyle())
+                .fixedSize()
+                .help("More options")
+            }
+            .padding(.top, 8)
+            if !isCollapsed {
+                if rooms.isEmpty {
+                    empty("No rooms in \(subspace.name) yet.")
+                } else {
+                    roomCard(rooms)
                 }
             }
         }

@@ -102,14 +102,19 @@ struct BillieScreenHeader<Avatar: View, Buttons: View>: View {
                 HStack(spacing: 6) {
                     CompoundIcon(\.space, size: .small, relativeTo: .compound.bodyLG)
                         .foregroundStyle(.compound.iconAccentPrimary)
-                    titleText
+                    // Billie Chat X for Mac: the same font and size as the Chats pill (user's request).
+                    Text(title)
+                        .font(.compound.bodyMD)
+                        .foregroundStyle(.compound.textPrimary)
+                        .lineLimit(1)
                     CompoundIcon(\.settings, size: .xSmall, relativeTo: .compound.bodyMD)
                         .foregroundStyle(.compound.iconSecondary)
                 }
                 .padding(.leading, 12)
                 .padding(.trailing, 10)
-                .padding(.vertical, 5)
+                .padding(.vertical, ProcessInfo.processInfo.isRunningOnMac ? 7 : 5)
                 .background(Capsule().fill(Color.compound.bgSubtleSecondary))
+                .billiePillOutline()
                 .contentShape(Capsule())
             }
             .buttonStyle(.plain)
@@ -168,18 +173,21 @@ struct BillieScreenHeader<Avatar: View, Buttons: View>: View {
 /// Billie Chat X for Mac: opens a space's settings from the chat list header. The space opens in the detail
 /// pane and its flow then goes straight to Settings.
 enum BillieSpaceSettings {
-    private static var pendingSpaceID: String?
+    /// What to show once the space is open.
+    enum Request { case settings, members, invite }
     
-    static func open(spaceID: String) {
-        pendingSpaceID = spaceID
+    private static var pending: (spaceID: String, request: Request)?
+    
+    static func open(spaceID: String, request: Request = .settings) {
+        pending = (spaceID, request)
         BillieRouter.open(.room(roomID: spaceID, via: []))
     }
     
-    /// Whether the space flow that just started should open Settings; clears the request.
-    static func takeRequest(for spaceID: String) -> Bool {
-        guard pendingSpaceID == spaceID else { return false }
-        pendingSpaceID = nil
-        return true
+    /// What the space flow that just started should show, if anything; clears the request.
+    static func takeRequest(for spaceID: String) -> Request? {
+        guard let pending, pending.spaceID == spaceID else { return nil }
+        self.pending = nil
+        return pending.request
     }
 }
 

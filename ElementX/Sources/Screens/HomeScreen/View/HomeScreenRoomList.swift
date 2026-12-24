@@ -28,6 +28,7 @@ struct HomeScreenRoomList: View {
     // Billie Chat X: favourites in their own section on top; long-press its header to hide the section.
     @AppStorage("billie.favouritesExpanded") private var isFavouritesExpanded = true
     @AppStorage("billie.favouritesSectionHidden") private var isFavouritesSectionHidden = false
+    @State private var collapsedGroups = Set<String>()
     private let activeThreads = BillieActiveThreads.shared
     
     @ViewBuilder
@@ -77,8 +78,12 @@ struct HomeScreenRoomList: View {
                     sectionTitle("Chats")
                 }
             }
-            ForEach(unmuted) { room in
-                cell(for: room)
+            if context.viewState.billieSubspaces.isEmpty {
+                ForEach(unmuted) { room in
+                    cell(for: room)
+                }
+            } else {
+                subspaceGroups(unmuted)
             }
             if !muted.isEmpty {
                 mutedHeader(count: muted.count)
@@ -89,6 +94,58 @@ struct HomeScreenRoomList: View {
                 }
             }
         }
+    }
+    
+    /// Billie Chat X for Mac: a space's own chats under "Rooms", then each sub-space's chats under its name, as in Billie Chat.
+    @ViewBuilder
+    private func subspaceGroups(_ rooms: [HomeScreenRoom]) -> some View {
+        let subspaces = context.viewState.billieSubspaces
+        let grouped = subspaces.map { subspace in
+            (subspace, rooms.filter { $0.roomID.map { subspace.descendants.contains($0) } ?? false })
+        }
+        let inSubspace = Set(grouped.flatMap { $0.1.map(\.id) })
+        let direct = rooms.filter { !inSubspace.contains($0.id) }
+        if !direct.isEmpty {
+            groupHeader(id: "rooms", title: "Rooms")
+            if !collapsedGroups.contains("rooms") {
+                ForEach(direct) { room in
+                    cell(for: room)
+                }
+            }
+        }
+        ForEach(grouped, id: \.0.id) { subspace, rooms in
+            if !rooms.isEmpty {
+                groupHeader(id: subspace.room.id, title: subspace.room.name)
+                if !collapsedGroups.contains(subspace.room.id) {
+                    ForEach(rooms) { room in
+                        cell(for: room)
+                    }
+                }
+            }
+        }
+    }
+    
+    private func groupHeader(id: String, title: String) -> some View {
+        Button {
+            withAnimation(.elementDefault) {
+                if collapsedGroups.contains(id) { collapsedGroups.remove(id) } else { collapsedGroups.insert(id) }
+            }
+        } label: {
+            HStack(spacing: 6) {
+                Text(title)
+                    .font(.compound.bodyMDSemibold)
+                    .lineLimit(1)
+                CompoundIcon(\.chevronDown, size: .xSmall, relativeTo: .compound.bodySM)
+                    .rotationEffect(.degrees(collapsedGroups.contains(id) ? -90 : 0))
+                Spacer()
+            }
+            .foregroundStyle(.compound.textSecondary)
+            .padding(.horizontal, 16)
+            .padding(.top, 12)
+            .padding(.bottom, 6)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
     
     private func favouritesHeader(count: Int) -> some View {

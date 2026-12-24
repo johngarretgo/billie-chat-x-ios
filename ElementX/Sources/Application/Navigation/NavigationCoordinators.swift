@@ -860,7 +860,7 @@ private extension View {
     @ViewBuilder
     func billieMacChatListWidth() -> some View {
         if ProcessInfo.processInfo.isRunningOnMac {
-            navigationSplitViewColumnWidth(min: 320, ideal: 470, max: 640)
+            navigationSplitViewColumnWidth(min: 320, ideal: 495, max: 660)
         } else {
             self
         }

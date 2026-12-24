@@ -62,9 +62,13 @@ class ServerSelectionScreenViewModel: ServerSelectionScreenViewModelType, Server
         switch viewAction {
         case .updateWindow(let window):
             guard state.window != window else { return } // stop the infinite loop
+            // Billie Chat X for Mac: SwiftUI hands over a new view on each update there, so replacing a window that is
+            // still on screen re-rendered forever (a 19 s hang after signing out). Keep it until it leaves the screen.
+            if let current = state.window, current.windowScene != nil { return }
             state.window = window
         case .updateTextField(let textField):
             guard state.textField != textField else { return } // stop the infinite loop
+            if let current = state.textField, current.window != nil { return }
             state.textField = textField
         case .confirm:
             guard confirmTask == nil else { return }
