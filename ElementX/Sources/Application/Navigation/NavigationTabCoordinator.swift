@@ -289,7 +289,16 @@ private struct NavigationTabCoordinatorView<Tag: Hashable>: View {
     @ViewBuilder
     var tabView: some View {
         // Billie Chat X: never the rail, and the tab bar is hidden: screens switch tabs from their headers.
-        tabViewLayout
+        // The Mac gets Billie Chat's space sidebar at the left instead.
+        if ProcessInfo.processInfo.isRunningOnMac {
+            HStack(spacing: 0) {
+                BillieMacRailView()
+                    .overlay(alignment: .trailing) { Divider().ignoresSafeArea() }
+                tabViewLayout
+            }
+        } else {
+            tabViewLayout
+        }
     }
     
     var tabRailLayout: some View {

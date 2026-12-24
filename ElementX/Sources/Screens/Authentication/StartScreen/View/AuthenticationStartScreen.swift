@@ -122,11 +122,26 @@ struct AuthenticationStartScreen: View {
                 .accessibilityIdentifier(A11yIdentifiers.authenticationStartScreen.signInWithQr)
             }
             
-            Button { context.send(viewAction: .login) } label: {
+            Button {
+                BillieSignIn.setUsesFreshWindow(false)
+                context.send(viewAction: .login)
+            } label: {
                 Text(context.viewState.loginButtonTitle)
             }
             .buttonStyle(.compound(.primary))
             .accessibilityIdentifier(A11yIdentifiers.authenticationStartScreen.signIn)
+            
+            // Billie Chat X for Mac: the server's sign-in page remembers the last account; this opens it
+            // in a fresh private window instead, to sign in with another account (user's request).
+            if ProcessInfo.processInfo.isRunningOnMac {
+                Button {
+                    BillieSignIn.setUsesFreshWindow(true)
+                    context.send(viewAction: .login)
+                } label: {
+                    Text("Sign in with a different account")
+                }
+                .buttonStyle(.compound(.tertiary))
+            }
             
             if context.viewState.showCreateAccountButton {
                 Button { context.send(viewAction: .register) } label: {

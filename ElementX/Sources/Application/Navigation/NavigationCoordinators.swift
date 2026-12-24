@@ -404,6 +404,8 @@ private struct NavigationSplitCoordinatorView: View {
     @Environment(\.scenePhase) private var scenePhase
     
     @Bindable var navigationSplitCoordinator: NavigationSplitCoordinator
+    /// Billie Chat X: when this tab's split view last appeared; nil while another tab is showing.
+    @State private var sidebarShownAt: Date?
     
     var body: some View {
         Group {
@@ -449,7 +451,8 @@ private struct NavigationSplitCoordinatorView: View {
     
     private func applySidebarHidden(animated: Bool) {
         guard scenePhase == .active else { return }
-        let visibility: NavigationSplitViewVisibility = BillieSidebar.shared.isHidden ? .detailOnly : .all
+        let isHidden = BillieSidebar.shared.isHidden && !ProcessInfo.processInfo.isRunningOnMac // No toggle on the Mac.
+        let visibility: NavigationSplitViewVisibility = isHidden ? .detailOnly : .all
         guard navigationSplitCoordinator.columnVisibility != visibility else { return }
         if animated {
             withAnimation(.elementDefault) { navigationSplitCoordinator.columnVisibility = visibility }
@@ -485,17 +488,26 @@ private struct NavigationSplitCoordinatorView: View {
                         .id(navigationSplitCoordinator.placeholderModule.id)
                 }
             }
-            .environment(\.billieShowsSidebarToggle, true)
+            .environment(\.billieShowsSidebarToggle, !ProcessInfo.processInfo.isRunningOnMac) // The Mac always shows the list.
             .toolbar(removing: .sidebarToggle) // Ours shows in both states.
         }
         // Billie Chat X: synced only while active. In the background the app switcher snapshot changes the
         // visibility, the restore above puts it back, and syncing then ping-pongs past the 10 s watchdog.
-        .onAppear { applySidebarHidden(animated: false) }
+        .onAppear {
+            sidebarShownAt = .now
+            applySidebarHidden(animated: false)
+            // The system may still settle a newly shown tab's columns; put the shared state back after it.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { applySidebarHidden(animated: false) }
+        }
+        .onDisappear { sidebarShownAt = nil }
         .onChange(of: scenePhase) { applySidebarHidden(animated: false) }
         .onChange(of: BillieSidebar.shared.isHidden) { applySidebarHidden(animated: true) }
         // Swipes and the system can still change the visibility directly.
+        // Only a settled, visible tab speaks for both: a tab being shown or hidden (e.g. switching to
+        // Spaces) has its columns changed by the system, which hid the other tab's list too.
         .onChange(of: navigationSplitCoordinator.columnVisibility) { _, visibility in
-            guard scenePhase == .active else { return }
+            guard scenePhase == .active,
+                  let sidebarShownAt, Date.now.timeIntervalSince(sidebarShownAt) > 0.6 else { return }
             let isHidden = visibility == .detailOnly
             if BillieSidebar.shared.isHidden != isHidden { BillieSidebar.shared.isHidden = isHidden }
         }

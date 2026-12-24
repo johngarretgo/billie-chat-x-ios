@@ -88,11 +88,15 @@ class SearchScreenViewModel: SearchScreenViewModelType, SearchScreenViewModelPro
         
         // Billie Chat X: "Search messages for …" from the chat list.
         NotificationCenter.default.publisher(for: .billieSearchMessages)
-            .compactMap(BillieQuickSearch.query(from:))
+            .compactMap { notification in
+                BillieQuickSearch.query(from: notification).map { ($0, BillieQuickSearch.roomID(from: notification)) }
+            }
             .receive(on: DispatchQueue.main)
-            .sink { [weak self] query in
-                self?.state.bindings.searchMode = .messages
-                self?.state.bindings.searchQuery = query
+            .sink { [weak self] query, roomID in
+                guard let self else { return }
+                state.bindings.searchMode = .messages
+                if let roomID { process(viewAction: .updateFilters(SearchScreenFilters(roomIDs: [roomID]))) }
+                state.bindings.searchQuery = query
             }
             .store(in: &cancellables)
         

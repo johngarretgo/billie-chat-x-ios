@@ -120,6 +120,12 @@ class RoomScreenViewModel: RoomScreenViewModelType, RoomScreenViewModelProtocol 
             actionsSubject.send(.displayRoom(roomID: successorID, via: Array(serverNames)))
         case .displayThreadList:
             actionsSubject.send(.displayThreadList)
+        case .searchInRoom:
+            BillieQuickSearch.searchMessages(for: "", inRoomID: roomProxy.id)
+        case .displayMediaEventsTimeline:
+            actionsSubject.send(.displayMediaEventsTimeline)
+        case .displayRoomMembers:
+            actionsSubject.send(.displayRoomMembers)
         case .tappedStopLiveLocation:
             actionsSubject.send(.stopLiveLocationSharing)
         case .tappedOpenLiveLocation:
@@ -348,6 +354,8 @@ class RoomScreenViewModel: RoomScreenViewModelType, RoomScreenViewModelProtocol 
         state.activeRoomCallIntent = roomInfo.activeRoomCallIntent
         state.hasSuccessor = roomInfo.successor != nil
         state.isDM = roomInfo.isDM
+        state.billieMemberAvatars = roomInfo.heroes.prefix(3).map(UserProfile.init(rustRoomHero:))
+        state.billieJoinedMembersCount = roomInfo.joinedMembersCount
         
         let pinnedEventIDs = roomInfo.pinnedEventIDs
         // Only update the loading state of the banner

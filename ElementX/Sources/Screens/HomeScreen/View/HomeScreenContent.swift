@@ -58,7 +58,8 @@ struct HomeScreenContent: View {
                             }
                         } header: {
                             VStack(spacing: 0) {
-                                if !context.isSearchFieldFocused, context.searchQuery.isEmpty {
+                                // The Mac shows unread chats in the left rail instead.
+                                if !context.isSearchFieldFocused, context.searchQuery.isEmpty, !ProcessInfo.processInfo.isRunningOnMac {
                                     BillieHomeHeader(rooms: context.viewState.visibleRooms,
                                                      mediaProvider: context.mediaProvider) { roomID in
                                         context.send(viewAction: .selectRoom(roomIdentifier: roomID))

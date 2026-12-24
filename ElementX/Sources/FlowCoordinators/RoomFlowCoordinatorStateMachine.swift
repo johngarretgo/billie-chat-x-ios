@@ -338,7 +338,8 @@ extension RoomFlowCoordinator {
             case (.rolesAndPermissions, .dismissRolesAndPermissionsScreen):
                 return .roomDetails(isRoot: false)
                 
-            case (.roomDetails, .presentMediaEventsTimeline):
+            case (.roomDetails, .presentMediaEventsTimeline),
+                 (.room, .presentMediaEventsTimeline): // Billie Chat X for Mac: from the chat header.
                 return .mediaEventsTimeline(previousState: fromState)
             case (.mediaEventsTimeline(let previousState), .dismissMediaEventsTimeline):
                 return previousState

@@ -347,11 +347,22 @@ struct RoomScreen: View {
     
     @ToolbarContentBuilder
     private var roomActions: some ToolbarContent {
-        if !ProcessInfo.processInfo.isRunningOnMac || context.viewState.isNativeCallingEnabled {
-            if context.viewState.shouldShowCallButton {
-                RoomCallControlsToolbar(viewState: context.viewState) { isVoiceCall in
-                    context.send(viewAction: .displayCall(isVoiceCall: isVoiceCall))
-                }
+        if ProcessInfo.processInfo.isRunningOnMac {
+            ToolbarItem(placement: .primaryAction) {
+                BillieMacRoomHeaderButtons(context: context)
+            }
+            .backportSharedBackgroundVisibility(.hidden)
+        } else {
+            phoneRoomActions
+        }
+    }
+    
+    @ToolbarContentBuilder
+    private var phoneRoomActions: some ToolbarContent {
+        // Billie Chat X: 1:1 calls are Billie's own WebRTC calls, not Element Call.
+        if context.viewState.shouldShowCallButton {
+            RoomCallControlsToolbar(viewState: context.viewState) { isVoiceCall in
+                context.send(viewAction: .displayCall(isVoiceCall: isVoiceCall))
             }
         }
         

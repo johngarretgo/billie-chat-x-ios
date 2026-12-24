@@ -91,6 +91,12 @@ struct BillieScreenHeader<Avatar: View, Buttons: View>: View {
                 .pickerStyle(.inline)
             } label: {
                 HStack(spacing: 4) {
+                    // Billie Chat X for Mac: an icon before the title (user's request).
+                    if ProcessInfo.processInfo.isRunningOnMac {
+                        CompoundIcon(tab == .spaces ? \.space : \.chat, size: .small, relativeTo: .compound.bodyLG)
+                            .foregroundStyle(.compound.iconAccentPrimary)
+                            .padding(.trailing, 2)
+                    }
                     titleText
                     CompoundIcon(\.chevronDown, size: .xSmall, relativeTo: .compound.bodyMD)
                         .foregroundStyle(.compound.iconSecondary)

@@ -47,6 +47,8 @@ enum RoomScreenCoordinatorAction {
     case presentThreadList
     case presentThread(threadRootEventID: String, focussedEventID: String?)
     case presentRoom(roomID: String, via: [String])
+    case presentMediaEventsTimeline
+    case presentRoomMembers
 }
 
 final class RoomScreenCoordinator: CoordinatorProtocol {
@@ -194,6 +196,10 @@ final class RoomScreenCoordinator: CoordinatorProtocol {
                     actionsSubject.send(.presentMessageForwarding(forwardingPayload: forwardingPayload))
                 case .displayThreadList:
                     actionsSubject.send(.presentThreadList)
+                case .displayMediaEventsTimeline:
+                    actionsSubject.send(.presentMediaEventsTimeline)
+                case .displayRoomMembers:
+                    actionsSubject.send(.presentRoomMembers)
                 case .displayThread(let threadRootEventID, let focussedEventID):
                     actionsSubject.send(.presentThread(threadRootEventID: threadRootEventID, focussedEventID: focussedEventID))
                 case .stopLiveLocationSharing:

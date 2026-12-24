@@ -59,6 +59,8 @@ struct HomeScreen: View {
                 isPresentingInbox = true
             }
             .onAppear { context.send(viewAction: .screenAppeared) }
+            .onChange(of: context.viewState.visibleRooms, initial: true) { updateMacRail() }
+            .onChange(of: context.viewState.userProfile, initial: true) { updateMacRail() }
     }
     
     // MARK: - Private
@@ -75,22 +77,51 @@ struct HomeScreen: View {
     private var toolbar: some ToolbarContent {
         // Billie Chat X: one header row, avatar and a small title, then the tab buttons (there's no tab bar).
         // It's all in the title item: on phones that dock toolbars on a vertical edge, trailing items move there.
-        ToolbarItem(placement: Compound.supportsGlass ? .title : .principal) {
-            BillieScreenHeader(title: title, tab: .chats,
-                               avatar: settingsButton.buttonStyle(.borderless),
-                               buttons: BillieTabButtons(current: .chats,
-                                                         onNew: canStartChat ? { context.send(viewAction: .startChat) } : nil))
-                .contextMenu {
-                    if isFavouritesSectionHidden {
-                        Button {
-                            isFavouritesSectionHidden = false
-                        } label: {
-                            Label("Show Favorites section", icon: \.favourite)
-                        }
+        // On the Mac the buttons sit at the trailing edge of the chat list instead (user's request).
+        if ProcessInfo.processInfo.isRunningOnMac {
+            ToolbarItem(placement: Compound.supportsGlass ? .title : .principal) {
+                BillieScreenHeader(title: title, tab: .chats, avatar: EmptyView(), buttons: EmptyView()) // The rail has the avatar.
+            }
+            .backportSharedBackgroundVisibility(.hidden)
+            ToolbarItem(placement: .primaryAction) {
+                tabButtons
+            }
+            .backportSharedBackgroundVisibility(.hidden)
+        } else {
+            ToolbarItem(placement: Compound.supportsGlass ? .title : .principal) {
+                header(buttons: tabButtons)
+            }
+            .backportSharedBackgroundVisibility(.hidden)
+        }
+    }
+    
+    /// Billie Chat X for Mac: the rail's unread avatars (from the whole list, not a space) and profile.
+    private func updateMacRail() {
+        guard ProcessInfo.processInfo.isRunningOnMac else { return }
+        let rail = BillieMacRail.shared
+        rail.userProfile = context.viewState.userProfile
+        guard context.viewState.selectedSpaceFilter == nil, !context.viewState.bindings.filtersState.isFiltering else { return }
+        rail.unreadRooms = context.viewState.visibleRooms.filter { $0.roomID != nil && $0.inviter == nil && $0.isHighlighted }
+    }
+    
+    private var tabButtons: some View {
+        BillieTabButtons(current: .chats,
+                         onNew: canStartChat ? { context.send(viewAction: .startChat) } : nil)
+    }
+    
+    private func header(buttons: some View) -> some View {
+        BillieScreenHeader(title: title, tab: .chats,
+                           avatar: settingsButton.buttonStyle(.borderless),
+                           buttons: buttons)
+            .contextMenu {
+                if isFavouritesSectionHidden {
+                    Button {
+                        isFavouritesSectionHidden = false
+                    } label: {
+                        Label("Show Favorites section", icon: \.favourite)
                     }
                 }
-        }
-        .backportSharedBackgroundVisibility(.hidden)
+            }
     }
     
     private var canStartChat: Bool {

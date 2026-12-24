@@ -81,7 +81,7 @@ struct TimelineItemBubbledStylerView<Content: View>: View {
                 bubble
             }
         }
-        .padding(EdgeInsets(top: 1, leading: 8, bottom: 1, trailing: 8))
+        .padding(EdgeInsets(top: BillieMacLayout.spacing(1), leading: 8, bottom: BillieMacLayout.spacing(1), trailing: 8))
         .overlay { selectionOverlay }
         .animation(.elementDefault.disabledDuringTests(), value: isMessageSelectionActive)
         .onPreferenceChange(ContentScanningFailurePreferenceKey.self) { contentScanningFailure = $0 }
@@ -172,7 +172,7 @@ struct TimelineItemBubbledStylerView<Content: View>: View {
             }
         }
         .padding(.horizontal, bubbleHorizontalPadding)
-        .padding(.top, shouldShowSenderDetails ? 10 : 0)
+        .padding(.top, shouldShowSenderDetails ? BillieMacLayout.spacing(10) : 0)
     }
     
     private var compactHeader: some View {
@@ -424,7 +424,7 @@ struct TimelineItemBubbledStylerView<Content: View>: View {
     
     private var messageBubbleTopPadding: CGFloat {
         guard !isCompact, timelineItem.isOutgoing || isDM else { return 0 }
-        return timelineGroupStyle == .single || timelineGroupStyle == .first ? 8 : 0
+        return timelineGroupStyle == .single || timelineGroupStyle == .first ? BillieMacLayout.spacing(8) : 0
     }
     
     private var alignment: HorizontalAlignment {

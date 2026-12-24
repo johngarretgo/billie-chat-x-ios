@@ -95,8 +95,15 @@ struct BillieQuickSearchRows: View {
 }
 
 enum BillieQuickSearch {
-    static func searchMessages(for query: String) {
-        NotificationCenter.default.post(name: .billieSearchMessages, object: nil, userInfo: ["query": query])
+    static func searchMessages(for query: String, inRoomID roomID: String? = nil) {
+        var userInfo: [String: Any] = ["query": query]
+        if let roomID { userInfo["roomID"] = roomID }
+        NotificationCenter.default.post(name: .billieSearchMessages, object: nil, userInfo: userInfo)
+    }
+    
+    /// The chat a search was narrowed to, if any (the chat header's search button on the Mac).
+    static func roomID(from notification: Notification) -> String? {
+        notification.userInfo?["roomID"] as? String
     }
 
     static func query(from notification: Notification) -> String? {

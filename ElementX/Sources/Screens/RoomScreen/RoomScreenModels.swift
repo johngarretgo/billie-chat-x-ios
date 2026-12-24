@@ -21,6 +21,9 @@ enum RoomScreenViewModelAction: Equatable {
     case displayMessageForwarding(MessageForwardingPayload)
     case stopLiveLocationSharing
     case displayLiveLocation
+    /// Billie Chat X for Mac: the chat header's media and members buttons.
+    case displayMediaEventsTimeline
+    case displayRoomMembers
 }
 
 enum RoomScreenViewAction {
@@ -36,12 +39,19 @@ enum RoomScreenViewAction {
     case displayThreadList
     case tappedOpenLiveLocation
     case tappedStopLiveLocation
+    /// Billie Chat X for Mac: the chat header's buttons.
+    case searchInRoom
+    case displayMediaEventsTimeline
+    case displayRoomMembers
 }
 
 struct RoomScreenViewState: BindableState {
     var roomTitle = ""
     var roomAvatar: RoomAvatar
     var dmRecipientDetails = RoomHeaderView.DMRecipientDetails()
+    /// Billie Chat X for Mac: a few members for the chat header, and how many joined.
+    var billieMemberAvatars: [UserProfile] = []
+    var billieJoinedMembersCount = 0
     
     var lastScrollDirection: ScrollDirection?
     // This is used to control the banner

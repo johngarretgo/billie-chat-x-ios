@@ -48,6 +48,11 @@ class WindowManager: SecureWindowManagerProtocol {
     }
     
     func configure(withScene scene: UIWindowScene, session: UISceneSession) {
+        #if targetEnvironment(macCatalyst)
+        // Billie Chat X for Mac: no app name in the title bar (user's request).
+        scene.titlebar?.titleVisibility = .hidden
+        #endif
+        
         // This gets called for all opened windows, we're only interested in the main window.
         guard let userInfo = session.userInfo, userInfo[SceneDelegate.sceneIDKey] as? String == SceneDelegate.mainSceneID else {
             scene.windows.forEach { $0.tintColor = .compound.textActionPrimary } // SecondaryWindow tinting.

@@ -484,7 +484,8 @@ class RoomFlowCoordinator: FlowCoordinatorProtocol {
             case (.rolesAndPermissions, .dismissRolesAndPermissionsScreen, .roomDetails):
                 rolesAndPermissionsFlowCoordinator = nil
                 
-            case (.roomDetails, .presentMediaEventsTimeline, .mediaEventsTimeline):
+            case (.roomDetails, .presentMediaEventsTimeline, .mediaEventsTimeline),
+                 (.room, .presentMediaEventsTimeline, .mediaEventsTimeline): // Billie Chat X for Mac: from the chat header.
                 Task { await self.startMediaEventsTimelineFlow() }
                 
             case (.roomDetails, .presentSecurityAndPrivacyScreen, .securityAndPrivacy):
@@ -751,6 +752,10 @@ class RoomFlowCoordinator: FlowCoordinatorProtocol {
                     stateMachine.tryEvent(.presentKnockRequestsListScreen)
                 case .presentThreadList:
                     stateMachine.tryEvent(.presentThreadList, userInfo: EventUserInfo(animated: animated))
+                case .presentMediaEventsTimeline:
+                    stateMachine.tryEvent(.presentMediaEventsTimeline)
+                case .presentRoomMembers:
+                    stateMachine.tryEvent(.startMembersFlow(entryPoint: .roomMembersList))
                 case .presentThread(let threadRootEventID, let focussedEventID):
                     stateMachine.tryEvent(.presentThread(threadRootEventID: threadRootEventID, focusEventID: focussedEventID))
                 case .presentRoom(let roomID, let via):

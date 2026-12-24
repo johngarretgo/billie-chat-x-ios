@@ -182,8 +182,11 @@ struct BillieLobbyScreen: View {
         .frame(maxWidth: 760)
         .padding(.horizontal, 20)
         .padding(.bottom, 40)
-        .frame(maxWidth: .infinity)
+        // Billie Chat X for Mac: left-aligned in the right pane (user's request); centred elsewhere.
+        .frame(maxWidth: .infinity, alignment: Self.isMac ? .leading : .center)
     }
+    
+    private static let isMac = ProcessInfo.processInfo.isRunningOnMac
 
     // MARK: - Header and hero
 
@@ -195,7 +198,7 @@ struct BillieLobbyScreen: View {
             CompoundIcon(model.kind == .chats ? \.home : \.space, size: .small, relativeTo: .compound.bodyLG)
         }
         .foregroundStyle(.compound.textPrimary)
-        .frame(maxWidth: .infinity)
+        .frame(maxWidth: .infinity, alignment: Self.isMac ? .leading : .center)
         .overlay(alignment: .leading) {
             if showsSidebarToggle, !isStatic {
                 BillieSidebarToggleButton()

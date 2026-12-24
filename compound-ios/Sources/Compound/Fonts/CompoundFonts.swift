@@ -40,7 +40,8 @@ public nonisolated enum CompoundTextScale {
     public static let percentages = [90, 95, 100, 105, 110]
     public static let defaultPercentage = 100
     /// The share of the iPhone's own size that 100% stands for.
-    public static let base: CGFloat = 0.95
+    /// Billie Chat X: 20% larger on the Mac (user's request).
+    public static let base: CGFloat = ProcessInfo.processInfo.isMacCatalystApp ? 0.95 * 1.2 : 0.95
     
     public static var factor: CGFloat {
         factor(for: storedPercentage)

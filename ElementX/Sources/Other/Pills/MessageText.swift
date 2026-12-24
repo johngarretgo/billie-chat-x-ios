@@ -45,6 +45,14 @@ final class MessageTextView: UITextView, TextAttachmentViewProviderDelegate, UIG
     /// UIKit removes old pill views from this text view when its text changes, so there's nothing to track.
     func registerPillView(_ pillView: UIView) { }
     
+    /// Billie Chat X for Mac: a little more space between the lines of a message (none after the last line).
+    nonisolated func layoutManager(_ layoutManager: NSLayoutManager,
+                                   lineSpacingAfterGlyphAt glyphIndex: Int,
+                                   withProposedLineFragmentRect rect: CGRect) -> CGFloat {
+        guard BillieMacLayout.extraLineSpacing > 0, glyphIndex < layoutManager.numberOfGlyphs - 1 else { return 0 }
+        return (rect.height * BillieMacLayout.extraLineSpacing).rounded()
+    }
+    
     /// Stops TextKit from hyphenating code when a word doesn't fit on a line, wrapping it by
     /// character instead. Code is meant to be verbatim, so an inserted hyphen would corrupt it.
     nonisolated func layoutManager(_ layoutManager: NSLayoutManager, shouldBreakLineByHyphenatingBeforeCharacterAt charIndex: Int) -> Bool {

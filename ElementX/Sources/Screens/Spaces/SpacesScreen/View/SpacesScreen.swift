@@ -163,19 +163,40 @@ struct SpacesScreen: View {
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
         // Billie Chat X: the same header as Chats (there's no tab bar); + creates a space here.
-        ToolbarItem(placement: Compound.supportsGlass ? .title : .principal) {
-            BillieScreenHeader(title: L10n.screenSpaceListTitle, tab: .spaces,
-                               avatar: AvatarSettingsButton(userProfile: context.viewState.userProfile,
-                                                            availableSessions: context.viewState.availableSessions,
-                                                            mediaProvider: context.mediaProvider) { action in
-                                   context.send(viewAction: .avatarAction(action))
-                               }
-                               .buttonStyle(.borderless),
-                               buttons: BillieTabButtons(current: .spaces, newLabel: L10n.actionCreateSpace) {
-                                   context.send(viewAction: .createSpace)
-                               })
+        // On the Mac the buttons sit at the trailing edge of the list instead (user's request).
+        if ProcessInfo.processInfo.isRunningOnMac {
+            ToolbarItem(placement: Compound.supportsGlass ? .title : .principal) {
+                // The rail has the avatar.
+                BillieScreenHeader(title: L10n.screenSpaceListTitle, tab: .spaces, avatar: EmptyView(), buttons: EmptyView())
+            }
+            .backportSharedBackgroundVisibility(.hidden)
+            ToolbarItem(placement: .primaryAction) {
+                tabButtons
+            }
+            .backportSharedBackgroundVisibility(.hidden)
+        } else {
+            ToolbarItem(placement: Compound.supportsGlass ? .title : .principal) {
+                header(buttons: tabButtons)
+            }
+            .backportSharedBackgroundVisibility(.hidden)
         }
-        .backportSharedBackgroundVisibility(.hidden)
+    }
+    
+    private var tabButtons: some View {
+        BillieTabButtons(current: .spaces, newLabel: L10n.actionCreateSpace) {
+            context.send(viewAction: .createSpace)
+        }
+    }
+    
+    private func header(buttons: some View) -> some View {
+        BillieScreenHeader(title: L10n.screenSpaceListTitle, tab: .spaces,
+                           avatar: AvatarSettingsButton(userProfile: context.viewState.userProfile,
+                                                        availableSessions: context.viewState.availableSessions,
+                                                        mediaProvider: context.mediaProvider) { action in
+                               context.send(viewAction: .avatarAction(action))
+                           }
+                           .buttonStyle(.borderless),
+                           buttons: buttons)
     }
 }
 

@@ -156,6 +156,10 @@ class HomeScreenViewModel: HomeScreenViewModelType, HomeScreenViewModelProtocol 
             .weakAssign(to: \.state.selectedSpaceFilter, on: self)
             .store(in: &cancellables)
         
+        if ProcessInfo.processInfo.isRunningOnMac {
+            setUpMacRail()
+        }
+        
         bugReportService.lastCrashEventIDSubject
             .compactMap { $0 }
             .first()
@@ -346,6 +350,26 @@ class HomeScreenViewModel: HomeScreenViewModelType, HomeScreenViewModelProtocol 
     }
     
     // MARK: - Private
+    
+    /// Billie Chat X for Mac: feeds the left rail its spaces and handles its buttons.
+    private func setUpMacRail() {
+        let rail = BillieMacRail.shared
+        rail.mediaProvider = userSession.mediaProvider
+        rail.selectSpace = { [weak self] filter in self?.spaceFilterSubject.send(filter) }
+        rail.openRoom = { [weak self] roomID in self?.process(viewAction: .selectRoom(roomIdentifier: roomID)) }
+        rail.newRoom = { [weak self] in self?.process(viewAction: .startChat) }
+        rail.showSettings = { [weak self] in self?.process(viewAction: .avatarAction(.showSettings)) }
+        
+        userSession.clientProxy.spaceService.spaceFilterPublisher
+            .receive(on: DispatchQueue.main)
+            .sink { filters in rail.spaces = filters.filter { $0.level == 0 } }
+            .store(in: &cancellables)
+        spaceFilterSubject
+            .receive(on: DispatchQueue.main)
+            .sink { filter in rail.selectedSpaceID = filter?.room.id }
+            .store(in: &cancellables)
+    }
+    
     
     private func updateFilter() {
         if state.shouldHideRoomList {
