@@ -6,6 +6,9 @@
 
 import Compound
 import SwiftUI
+#if targetEnvironment(macCatalyst)
+import AppKit
+#endif
 
 /// A round × button that closes a sheet (Billie Chat X for Mac, where sheets can't be swiped away).
 struct BillieSheetCloseButton: View {
@@ -126,38 +129,123 @@ struct BillieHoverUnderlineText: View {
     }
 }
 
+/// The card floats in the window and ignores the pointer. A popover took over the pointer while open,
+/// so leaving the time was never noticed and the card stayed.
 private struct BillieTimeTooltip: ViewModifier {
+    private static let delay = Duration.milliseconds(250)
+    private static let duration = Duration.seconds(2)
+    
     let date: Date
-    @State private var isHovered = false
-    @State private var isShowing = false
+    @State private var anchor = BillieTooltipAnchorView()
+    @State private var showTask: Task<Void, Never>?
     
     func body(content: Content) -> some View {
         content
+            .background(BillieTooltipAnchor(view: anchor))
             .onHover { hovering in
-                isHovered = hovering
-                if hovering {
-                    Task {
-                        try? await Task.sleep(for: .milliseconds(250))
-                        if isHovered { isShowing = true }
-                    }
-                } else {
-                    isShowing = false
+                showTask?.cancel()
+                guard hovering else {
+                    anchor.hide()
+                    return
+                }
+                showTask = Task {
+                    try? await Task.sleep(for: Self.delay)
+                    guard !Task.isCancelled else { return }
+                    anchor.show(BillieTimeCard(date: date))
+                    try? await Task.sleep(for: Self.duration)
+                    guard !Task.isCancelled else { return }
+                    anchor.hide()
                 }
             }
-            .popover(isPresented: $isShowing, arrowEdge: .bottom) {
-                VStack(spacing: 2) {
-                    Text(date.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated)))
-                        .font(.compound.bodySMSemibold)
-                        .foregroundStyle(.compound.textPrimary)
-                    Text(date.formatted(date: .omitted, time: .shortened))
-                        .font(.compound.bodySM)
-                        .foregroundStyle(.compound.textSecondary)
+            // Set on every move, as the system puts the arrow back.
+            .onContinuousHover { phase in
+                #if targetEnvironment(macCatalyst)
+                switch phase {
+                case .active: NSCursor.iBeam.set()
+                case .ended: NSCursor.arrow.set()
                 }
-                .padding(.horizontal, 12)
-                .padding(.vertical, 8)
-                .presentationCompactAdaptation(.popover)
+                #endif
+            }
+            .onDisappear {
+                showTask?.cancel()
+                anchor.hide()
             }
             .accessibilityHint(date.formatted(date: .complete, time: .shortened))
+    }
+}
+
+private struct BillieTimeCard: View {
+    let date: Date
+    
+    var body: some View {
+        VStack(spacing: 2) {
+            Text(date.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated)))
+                .font(.compound.bodySMSemibold)
+                .foregroundStyle(.compound.textPrimary)
+            Text(date.formatted(date: .omitted, time: .shortened))
+                .font(.compound.bodySM)
+                .foregroundStyle(.compound.textSecondary)
+        }
+        .fixedSize()
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .background(RoundedRectangle(cornerRadius: 10).fill(Color.compound.bgCanvasDefault))
+        .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color.compound.borderInteractiveSecondary, lineWidth: 1))
+        .shadow(color: .black.opacity(0.15), radius: 6, y: 2)
+        .padding(8) // Room for the shadow.
+    }
+}
+
+private struct BillieTooltipAnchor: UIViewRepresentable {
+    let view: BillieTooltipAnchorView
+    
+    func makeUIView(context: Context) -> BillieTooltipAnchorView { view }
+    func updateUIView(_ uiView: BillieTooltipAnchorView, context: Context) { }
+}
+
+/// Marks where the time is, and shows the card above it in the window (below when there's no room).
+private final class BillieTooltipAnchorView: UIView {
+    /// Only one card at a time, whichever message it belongs to.
+    private static var current: UIView?
+    private var card: UIView?
+    
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        isUserInteractionEnabled = false
+    }
+    
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+    
+    override func willMove(toWindow newWindow: UIWindow?) {
+        super.willMove(toWindow: newWindow)
+        if newWindow == nil { hide() }
+    }
+    
+    func show(_ content: some View) {
+        guard let window else { return }
+        Self.current?.removeFromSuperview()
+        
+        let card: UIView = UIHostingConfiguration { content }.margins(.all, 0).makeContentView()
+        card.isUserInteractionEnabled = false
+        card.backgroundColor = .clear
+        let size = card.systemLayoutSizeFitting(UIView.layoutFittingCompressedSize)
+        let anchor = convert(bounds, to: window)
+        let x = min(max(anchor.midX - size.width / 2, 0), max(window.bounds.width - size.width, 0))
+        let above = anchor.minY - size.height
+        let y = above >= window.safeAreaInsets.top ? above : anchor.maxY
+        card.frame = CGRect(x: x, y: y, width: size.width, height: size.height)
+        card.alpha = 0
+        window.addSubview(card)
+        UIView.animate(withDuration: 0.12) { card.alpha = 1 }
+        self.card = card
+        Self.current = card
+    }
+    
+    func hide() {
+        guard let card else { return }
+        self.card = nil
+        UIView.animate(withDuration: 0.12) { card.alpha = 0 } completion: { _ in card.removeFromSuperview() }
     }
 }
 
