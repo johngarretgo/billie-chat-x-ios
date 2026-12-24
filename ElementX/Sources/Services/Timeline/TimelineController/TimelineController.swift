@@ -130,6 +130,8 @@ class TimelineController: TimelineControllerProtocol {
     }
     
     func sendReadReceipt(for itemID: TimelineItemIdentifier) async {
+        // Billie Chat X: marked unread by the user; a receipt would clear that.
+        guard !BillieMarkedUnread.keptUnread.contains(roomID) else { return }
         let receiptType: MatrixRustSDK.ReceiptType = userSettings.account.sharePresence ? .read : .readPrivate
         
         guard let eventID = itemID.eventID else {

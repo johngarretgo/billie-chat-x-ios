@@ -228,7 +228,7 @@ struct BillieLobbyScreen: View {
             RoundedRectangle(cornerRadius: 20)
                 .fill(Color.compound.bgSubtleSecondary)
                 .overlay {
-                    RadialGradient(colors: [Color.compound.iconAccentPrimary.opacity(0.22), .clear],
+                    RadialGradient(colors: [Color.compound.iconInfoPrimary.opacity(0.22), .clear],
                                    center: .topTrailing, startRadius: 0, endRadius: 320)
                         .clipShape(RoundedRectangle(cornerRadius: 20))
                 }

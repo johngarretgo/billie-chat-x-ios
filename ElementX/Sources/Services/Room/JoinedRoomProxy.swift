@@ -452,8 +452,10 @@ class JoinedRoomProxy: JoinedRoomProxyProtocol {
     }
     
     func markAsRead(receiptType: ReceiptType) async -> Result<Void, RoomProxyError> {
+        // Billie Chat X: marked unread by the user, so it stays unread until the chat is opened again.
+        guard !BillieMarkedUnread.keptUnread.contains(id) else { return .success(()) }
         // Defer to the timeline here as room.markAsRead will build a fresh timeline.
-        switch await timeline.markAsRead(receiptType: receiptType) {
+        return switch await timeline.markAsRead(receiptType: receiptType) {
         case .success:
             .success(())
         case .failure(.sdkError(let error)):
@@ -570,6 +572,7 @@ class JoinedRoomProxy: JoinedRoomProxyProtocol {
     
     func flagAsUnread(_ isUnread: Bool) async -> Result<Void, RoomProxyError> {
         MXLog.info("Flagging room \(id) as unread: \(isUnread)")
+        BillieMarkedUnread.setKeptUnread(isUnread, roomID: id)
         
         do {
             try await room.setUnreadFlag(newValue: isUnread)

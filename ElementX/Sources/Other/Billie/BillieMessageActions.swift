@@ -12,6 +12,14 @@ enum BillieMarkedUnread {
     static let type = "m.marked_unread"
     static let eventKey = "org.billiechat.event_id"
     static let threadKey = "org.billiechat.thread_id"
+    
+    /// Chats marked unread here and not opened again or marked read since. Every read receipt also clears the
+    /// SDK's unread flag, so none are sent for these: leaving the open chat used to mark it read again.
+    private(set) static var keptUnread = Set<String>()
+    
+    static func setKeptUnread(_ isUnread: Bool, roomID: String) {
+        if isUnread { keptUnread.insert(roomID) } else { keptUnread.remove(roomID) }
+    }
 
     static func mark(roomID: String, eventID: String, threadRootID: String?) async -> Bool {
         guard let userID = BillieAccount.shared.userID else { return false }
@@ -20,7 +28,10 @@ enum BillieMarkedUnread {
             content[threadKey] = threadRootID
         }
         let path = "/_matrix/client/v3/user/\(BillieAccount.encode(userID))/rooms/\(BillieAccount.encode(roomID))/account_data/\(type)"
+        // Before the request, so leaving the chat meanwhile doesn't clear it.
+        setKeptUnread(true, roomID: roomID)
         let result = await BillieAccount.shared.clientAPI("PUT", path, body: content)
+        if result?.status != 200 { setKeptUnread(false, roomID: roomID) }
         return result?.status == 200
     }
 
