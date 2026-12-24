@@ -58,6 +58,10 @@ struct HomeScreenContent: View {
                             }
                         } header: {
                             VStack(spacing: 0) {
+                                if ProcessInfo.processInfo.isRunningOnMac {
+                                    BillieMacUpdateBanner()
+                                        .background(Color.compound.bgCanvasDefault)
+                                }
                                 // The Mac shows unread chats in the left rail instead.
                                 if !context.isSearchFieldFocused, context.searchQuery.isEmpty, !ProcessInfo.processInfo.isRunningOnMac {
                                     BillieHomeHeader(rooms: context.viewState.visibleRooms,
