@@ -68,6 +68,10 @@ nonisolated enum EncryptionAuthenticity: Hashable {
 nonisolated extension EncryptionAuthenticity {
     init?(shieldState: ShieldState) {
         switch shieldState {
+        case .grey(.authenticityNotGuaranteed):
+            // Billie Chat X: only means the message's key came from the backup, as for most older messages on a new
+            // device, so there's no icon or alert for it (user's request). The other warnings stay.
+            return nil
         case .red(let code):
             self.init(shieldStateCode: code, color: .red)
         case .grey(let code):
