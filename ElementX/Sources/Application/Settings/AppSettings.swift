@@ -328,7 +328,8 @@ final nonisolated class AppSettings: @unchecked Sendable {
     
     /// Whether or not to show a warning on the media caption composer so the user knows
     /// that captions might not be visible to users who are using other Matrix clients.
-    let shouldShowMediaCaptionWarning = true
+    /// Billie: off, the "older apps" caption warning only gets in the way.
+    let shouldShowMediaCaptionWarning = false
     
     // MARK: - Element Call
     
