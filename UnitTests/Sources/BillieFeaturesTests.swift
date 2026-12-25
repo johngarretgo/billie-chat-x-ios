@@ -291,6 +291,17 @@ struct BillieFeaturesTests {
         }
     }
     
+    @Test
+    func readMarksSurviveARestart() {
+        let read = Date(timeIntervalSince1970: 1000)
+        let one = BillieReadMarks.Counts(messages: 1)
+        let mark = BillieReadMarks.Mark(date: read, stuck: one)
+        // Starting: no counts and no last message yet, then both arrive.
+        let starting = BillieReadMarks.apply(mark, counted: .init(), lastMessageDate: nil)
+        #expect(starting.mark == mark)
+        #expect(BillieReadMarks.apply(starting.mark ?? mark, counted: one, lastMessageDate: read).visible == .init())
+    }
+    
     /// A sent picture gets a new address once it's uploaded: the message must load it from there.
     @Test
     @MainActor

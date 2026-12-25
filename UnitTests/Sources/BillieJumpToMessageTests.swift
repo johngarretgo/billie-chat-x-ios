@@ -35,7 +35,7 @@ struct BillieJumpToMessageTests {
         }
     }
     
-    private func message(_ index: Int, isLong: Bool? = nil) -> RoomTimelineItemProtocol {
+    private func message(_ index: Int, isLong: Bool? = nil, text: String? = nil) -> RoomTimelineItemProtocol {
         let isLong = isLong ?? (index % 3 == 0)
         return TextRoomTimelineItem(id: .event(uniqueID: .init("u\(index)"), eventOrTransactionID: .eventID("$\(index)")),
                                     timestamp: Date(timeIntervalSince1970: 1_700_000_000 + Double(index) * 4000),
@@ -43,10 +43,10 @@ struct BillieJumpToMessageTests {
                                     isEditable: false,
                                     canBeRepliedTo: true,
                                     sender: .init(id: "@\(index % 5):x.com", displayName: "Person \(index % 5)"),
-                                    content: .init(body: isLong ? String(repeating: "A long message number \(index). ", count: 25) : "Message \(index)"))
+                                    content: .init(body: text ?? (isLong ? String(repeating: "A long message number \(index). ", count: 25) : "Message \(index)")))
     }
     
-    private func open(items: [RoomTimelineItemProtocol], isLive: Bool = false) -> Screen {
+    private func open(items: [RoomTimelineItemProtocol], isLive: Bool = false, isPushed: Bool = false) -> Screen {
         let controller = TimelineControllerMock(.init(timelineKind: isLive ? .live : .detached, timelineItems: items))
         let viewModel = TimelineViewModel(roomProxy: JoinedRoomProxyMock(.init(name: "")),
                                           focussedEventID: Self.targetID,
@@ -62,8 +62,16 @@ struct BillieJumpToMessageTests {
         controller.callbacks.send(.isLive(isLive))
         let window = UIWindow(frame: .init(x: 0, y: 0, width: 400, height: 700))
         window.windowScene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
-        window.rootViewController = UIHostingController(rootView: TimelineView(timelineContext: viewModel.context))
-        window.makeKeyAndVisible()
+        let timeline = UIHostingController(rootView: TimelineView(timelineContext: viewModel.context))
+        if isPushed {
+            let navigationController = UINavigationController(rootViewController: UIViewController())
+            window.rootViewController = navigationController
+            window.makeKeyAndVisible()
+            navigationController.pushViewController(timeline, animated: true)
+        } else {
+            window.rootViewController = timeline
+            window.makeKeyAndVisible()
+        }
         return Screen(window: window, controller: controller, viewModel: viewModel)
     }
     
@@ -144,5 +152,33 @@ struct BillieJumpToMessageTests {
         try await Task.sleep(for: .seconds(1.5))
         #expect(screen.showsTarget)
         #expect(screen.controller.focusOnEventTimelineSizeCallsCount == 1)
+    }
+    
+    /// Tall messages around the one jumped to and short ones after it, in a chat pushed over another: laying the page out
+    /// again changes the guessed heights of all the rows in between.
+    @Test(arguments: [0, 30, 100, 300])
+    func staysWhenThePageIsLaidOutAgain(milliseconds: Int) async throws {
+        func items(_ range: Range<Int>) -> [RoomTimelineItemProtocol] {
+            range.map { message($0, text: $0 <= 60 && $0 != 60 ? String(repeating: "A tall message. ", count: 90) : "Call \($0)") }
+        }
+        let screen = open(items: [], isPushed: true)
+        update(screen, items: items(20..<200), isSwitching: true)
+        try await Task.sleep(for: .milliseconds(milliseconds))
+        screen.window.frame.size = CGSize(width: 700, height: 760)
+        try await Task.sleep(for: .milliseconds(100))
+        screen.window.frame.size = CGSize(width: 820, height: 640)
+        try await Task.sleep(for: .seconds(1.2))
+        #expect(screen.showsTarget)
+    }
+    
+    @Test
+    func doesNotHoldAgainstTheUser() async throws {
+        let screen = open(items: (0..<100).map { message($0) })
+        try await Task.sleep(for: .seconds(0.5))
+        let tableView = try #require(screen.tableView)
+        tableView.delegate?.scrollViewWillBeginDragging?(tableView)
+        tableView.contentOffset.y = 200
+        try await Task.sleep(for: .seconds(0.5))
+        #expect(!screen.showsTarget)
     }
 }
