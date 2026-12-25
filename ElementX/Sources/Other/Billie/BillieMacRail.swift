@@ -159,11 +159,27 @@ struct BillieMacRailView: View {
             .padding(.vertical, 2)
     }
 
+    /// The app's icon (user's pick), outlined like the spaces while All Chats is showing.
     private var homeButton: some View {
-        iconButton(\.home, label: "Home", isSelected: rail.selectedSpaceID == nil) {
+        let isSelected = rail.selectedSpaceID == nil
+        return Button {
             BillieTabSwitcher.select(.chats)
             rail.selectSpace?(nil)
+        } label: {
+            Image(asset: Asset.Images.appLogo)
+                .resizable()
+                .interpolation(.high)
+                .frame(width: 46, height: 46)
+                .clipShape(RoundedRectangle(cornerRadius: 11))
+                .opacity(isSelected ? 1 : 0.75)
+                .padding(3)
+                .background(RoundedRectangle(cornerRadius: 14).stroke(isSelected ? Color.compound.iconPrimary : .clear, lineWidth: 2))
+                .contentShape(Rectangle())
         }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Home")
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+        .help("Home")
     }
 
     private func unreadButton(_ room: HomeScreenRoom) -> some View {

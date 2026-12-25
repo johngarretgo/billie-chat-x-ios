@@ -131,12 +131,6 @@ struct BillieScreenHeader<Avatar: View, Buttons: View>: View {
                 .pickerStyle(.inline)
             } label: {
                 HStack(spacing: 4) {
-                    // Billie Chat X for Mac: an icon before the title (user's request).
-                    if ProcessInfo.processInfo.isRunningOnMac {
-                        CompoundIcon(tab == .spaces ? \.space : \.chat, size: .small, relativeTo: .compound.bodyLG)
-                            .foregroundStyle(.compound.iconAccentPrimary)
-                            .padding(.trailing, 2)
-                    }
                     if ProcessInfo.processInfo.isRunningOnMac {
                         Text(title)
                             .font(.compound.bodyMD)
@@ -242,18 +236,14 @@ struct BillieLobbyPill: View {
         Button {
             NotificationCenter.default.post(name: BillieLobbyAction.goToLobby, object: "chats")
         } label: {
-            HStack(spacing: 4) {
-                CompoundIcon(\.home, size: .xSmall, relativeTo: .compound.bodyMD)
-                    .foregroundStyle(.compound.iconAccentPrimary)
-                Text("Lobby")
-                    .font(.compound.bodyMD)
-                    .foregroundStyle(.compound.textPrimary)
-            }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 7)
-            .background(Capsule().fill(Color.compound.bgSubtleSecondary))
-            .billiePillOutline()
-            .contentShape(Capsule())
+            Text("Lobby")
+                .font(.compound.bodyMD)
+                .foregroundStyle(.compound.textPrimary)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 7)
+                .background(Capsule().fill(Color.compound.bgSubtleSecondary))
+                .billiePillOutline()
+                .contentShape(Capsule())
         }
         .buttonStyle(.plain)
         .help("Go to Lobby")
