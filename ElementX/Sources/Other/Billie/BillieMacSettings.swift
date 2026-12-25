@@ -13,17 +13,27 @@ import SwiftUIIntrospect
 final class BillieMacSettingsCoordinator: CoordinatorProtocol {
     private let settingsScreenCoordinator: SettingsScreenCoordinator
     private let pages: NavigationStackCoordinator
+    private let firstPage: BillieMacSettings.Page
+    
+    /// Set before opening Settings to start on the profile page.
+    static var opensProfile = false
     
     init(settingsScreenCoordinator: SettingsScreenCoordinator, pages: NavigationStackCoordinator) {
         self.settingsScreenCoordinator = settingsScreenCoordinator
         self.pages = pages
+        firstPage = Self.opensProfile ? .profile : .general
+        Self.opensProfile = false
         
         let context = settingsScreenCoordinator.billieContext
         pages.billieClosePane = { context.send(viewAction: .close) }
         // General is a page like the others: going back to an empty stack doesn't always redraw on the Mac, which left
         // the previous page showing.
         pages.setRootCoordinator(BilliePageCoordinator { Color.compound.bgCanvasDefault.ignoresSafeArea() }, animated: false)
-        pages.push(BillieGeneralPageCoordinator(context: context), animated: false)
+        if firstPage == .profile {
+            settingsScreenCoordinator.billieOpenProfile()
+        } else {
+            pages.push(BillieGeneralPageCoordinator(context: context), animated: false)
+        }
     }
     
     func stop() {
@@ -31,7 +41,7 @@ final class BillieMacSettingsCoordinator: CoordinatorProtocol {
     }
     
     func toPresentable() -> AnyView {
-        AnyView(BillieMacSettings(context: settingsScreenCoordinator.billieContext, pages: pages))
+        AnyView(BillieMacSettings(context: settingsScreenCoordinator.billieContext, pages: pages, firstPage: firstPage))
     }
 }
 
@@ -63,7 +73,7 @@ final class BillieGeneralPageCoordinator: CoordinatorProtocol {
 struct BillieMacSettings: View {
     enum Page: Hashable {
         case profile, devices, notifications, encryption, moderation, reportProblem, crashReports
-        case general, stickers, bookmarks, mediaQuality, screenLock, analytics, labs, about, developerOptions, deleteAccount
+        case general, stickers, bookmarks, mediaQuality, analytics, labs, about, developerOptions, deleteAccount
     }
     
     private struct Item: Identifiable {
@@ -72,6 +82,8 @@ struct BillieMacSettings: View {
         let icon: KeyPath<CompoundIcons, Image>
         /// Extra words the search finds the row by.
         var keywords = ""
+        /// The page a search result is on, when it's an option inside one.
+        var parentTitle: String?
         var page: Page?
         var showsBadge = false
         let action: () -> Void
@@ -80,8 +92,14 @@ struct BillieMacSettings: View {
     @Bindable var context: SettingsScreenViewModel.Context
     let pages: NavigationStackCoordinator
     
-    @State private var selection = Page.general
+    @State private var selection: Page
     @State private var searchQuery = ""
+    
+    init(context: SettingsScreenViewModel.Context, pages: NavigationStackCoordinator, firstPage: Page) {
+        self.context = context
+        self.pages = pages
+        _selection = State(initialValue: firstPage)
+    }
     
     var body: some View {
         HStack(spacing: 0) {
@@ -107,10 +125,6 @@ struct BillieMacSettings: View {
             guard isEmpty, pages.stackCoordinators.isEmpty else { return }
             selection = .general
             showGeneral()
-        }
-        // Screen lock shows its page only after the PIN, by when General is selected.
-        .onChange(of: pages.stackCoordinators.first is BillieGeneralPageCoordinator) {
-            if selection == .general, let first = pages.stackCoordinators.first, !(first is BillieGeneralPageCoordinator) { selection = .screenLock }
         }
         .sheet(isPresented: $context.isPresentingStatusPicker) {
             SettingsScreenUserStatusPickerView { action in
@@ -180,7 +194,7 @@ struct BillieMacSettings: View {
     private var profileCard: some View {
         let profile = context.viewState.userProfile
         return card {
-            Button { open(.profile) { context.send(viewAction: .userDetails) } } label: {
+            Button { openProfile() } label: {
                 HStack(spacing: 12) {
                     LoadableAvatarImage(url: profile.avatarURL,
                                         name: profile.displayName,
@@ -261,23 +275,30 @@ struct BillieMacSettings: View {
     }
     
     private func row(_ item: Item) -> some View {
-        let isSelected = item.page == selection
+        let isSelected = item.page == selection && item.parentTitle == nil
         return Button {
             if let page = item.page { open(page, item.action) } else { item.action() }
         } label: {
             HStack(spacing: 12) {
                 CompoundIcon(item.icon, size: .small, relativeTo: .compound.bodyMD)
                     .foregroundStyle(isSelected ? Color.compound.iconPrimary : .compound.iconSecondary)
-                Text(item.title)
-                    .font(isSelected ? .compound.bodyMDSemibold : .compound.bodyMD)
-                    .foregroundStyle(.compound.textPrimary)
-                    .lineLimit(1)
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(item.title)
+                        .font(isSelected ? .compound.bodyMDSemibold : .compound.bodyMD)
+                        .foregroundStyle(.compound.textPrimary)
+                    if let parentTitle = item.parentTitle {
+                        Text(parentTitle)
+                            .font(.compound.bodyXS)
+                            .foregroundStyle(.compound.textSecondary)
+                    }
+                }
+                .lineLimit(1)
                 Spacer(minLength: 0)
                 if item.showsBadge { BadgeView(size: 8) }
                 chevron
             }
             .padding(.horizontal, 14)
-            .frame(height: 46)
+            .frame(height: item.parentTitle == nil ? 46 : 54)
             .modifier(RowBackground(isSelected: isSelected))
         }
         .buttonStyle(.plain)
@@ -304,8 +325,72 @@ struct BillieMacSettings: View {
     
     // MARK: - Items
     
+    /// Everything with all the typed words in it, in any order: names first, then pages before the options on them.
     private var results: [Item] {
-        (accountItems + appItems).filter { "\($0.title) \($0.keywords)".localizedCaseInsensitiveContains(searchQuery) }
+        let words = searchQuery.split(whereSeparator: \.isWhitespace).map(String.init)
+        func matches(_ text: String) -> Bool {
+            words.allSatisfy { text.range(of: $0, options: [.caseInsensitive, .diacriticInsensitive]) != nil }
+        }
+        let found = searchableItems.filter { matches("\($0.title) \($0.keywords) \($0.parentTitle ?? "")") }
+        func rank(_ item: Item) -> Int {
+            (matches(item.title) ? 0 : 2) + (item.parentTitle == nil ? 0 : 1)
+        }
+        return (0...3).flatMap { wanted in found.filter { rank($0) == wanted } }
+    }
+    
+    /// The menu's rows, each followed by the options on its page.
+    private var searchableItems: [Item] {
+        let profile = Item(id: "profile", title: "Profile", icon: \.userProfile, keywords: "edit account name picture", page: .profile) {
+            context.send(viewAction: .userDetails)
+        }
+        let signOut = Item(id: "signout", title: L10n.screenSignoutPreferenceItem, icon: \.signOut, keywords: "log out logout sign out") {
+            context.send(viewAction: .logout)
+        }
+        return ([profile] + accountItems + [signOut] + appItems).flatMap { item in
+            [item] + options(of: item).enumerated().map { index, option in
+                Item(id: "\(item.id)-\(index)", title: option.title, icon: item.icon, keywords: option.keywords, parentTitle: item.title,
+                     page: item.page, action: item.action)
+            }
+        }
+    }
+    
+    private func options(of item: Item) -> [(title: String, keywords: String)] {
+        switch item.id {
+        case "profile":
+            [(L10n.screenEditProfileDisplayName, "rename nickname"), (L10n.a11yEditAvatar, "profile picture photo image")]
+        case "account":
+            [("Rename a device", "session name"), ("Remove a device", "session sign out log out delete"), ("Verified devices", "verify security session")]
+        case "notifications":
+            [(L10n.screenNotificationSettingsEnableNotifications, "turn on off banners alerts"),
+             (L10n.screenNotificationSettingsGroupChats, "rooms all messages mentions keywords"),
+             (L10n.screenNotificationSettingsDirectChats, "dm people all messages mentions keywords"),
+             (L10n.screenNotificationSettingsInviteForMeLabel, "invites"),
+             (L10n.screenNotificationSettingsRoomMentionLabel, "everyone"),
+             (L10n.screenNotificationSettingsShowAllActivityTitle, "unread dot grey chat list")]
+        case "encryption":
+            [(L10n.screenChatBackupKeyStorageToggleTitle, "backup"), (L10n.screenChatBackupRecoveryActionChange, "backup reset create security")]
+        case "moderation":
+            [(L10n.screenAdvancedSettingsSharePresence, "online offline busy status read receipts typing seen privacy"),
+             (L10n.screenAdvancedSettingsHideInviteAvatarsToggleTitle, "pictures"),
+             (L10n.screenAdvancedSettingsShowMediaTimelineTitle, "hide images pictures photos videos preview"),
+             (L10n.commonBlockedUsers, "ignored block unblock")]
+        case "general":
+            [("Theme", "appearance dark light mode system"), ("Message style", "bubbles compact layout"),
+             ("Text size", "font bigger smaller zoom"), ("Presence", "status online busy offline away")]
+        case "stickers":
+            [("My stickers", "pack rename remove"), ("My emoji", "custom emoticons pack rename remove")]
+        case "media":
+            [(L10n.screenAdvancedSettingsMediaCompressionTitle, "optimize compress photos videos size")]
+        case "lock":
+            [("Change PIN code", "passcode password"), ("Unlock with Touch ID", "biometrics fingerprint")]
+        case "labs":
+            [(L10n.screenLabsEnableNativeCalls, "video voice call"), (L10n.screenLabsEnableThreads, "replies"),
+             (L10n.screenLabsEnableGallery, "photos images several"), (L10n.screenLabsEnableKnocking, "ask to join")]
+        case "about":
+            [(L10n.commonCopyright, "licence license"), (L10n.commonAcceptableUsePolicy, "terms"), (L10n.commonPrivacyPolicy, "data")]
+        default:
+            []
+        }
     }
     
     private var accountItems: [Item] {
@@ -364,7 +449,8 @@ struct BillieMacSettings: View {
                 push { BookmarksScreen(isEmbedded: true).navigationTitle("Bookmarks") }
             },
             Item(id: "media", title: L10n.commonMediaUploadQuality, icon: \.image, keywords: "photo video compress", page: .mediaQuality) { context.send(viewAction: .mediaUploadQuality) },
-            Item(id: "lock", title: L10n.commonScreenLock, icon: \.lock, keywords: "pin touch id", page: .screenLock) { context.send(viewAction: .appLock) }
+            // A pop-up, so the page on the right stays as it is.
+            Item(id: "lock", title: L10n.commonScreenLock, icon: \.lock, keywords: "pin touch id") { context.send(viewAction: .appLock) }
         ]
         if state.showAnalyticsSettings {
             items.append(Item(id: "analytics", title: L10n.commonAnalytics, icon: \.chart, page: .analytics) { context.send(viewAction: .analytics) })
@@ -390,6 +476,10 @@ struct BillieMacSettings: View {
         }
         selection = page
         action()
+    }
+    
+    private func openProfile() {
+        open(.profile) { context.send(viewAction: .userDetails) }
     }
     
     private func showGeneral() {

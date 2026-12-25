@@ -23,6 +23,8 @@ class AppLockSetupFlowCoordinator: FlowCoordinatorProtocol {
     private let appLockService: AppLockServiceProtocol
     private let navigationStackCoordinator: NavigationStackCoordinator
     private let modalNavigationStackCoordinator = NavigationStackCoordinator()
+    /// Billie Chat X for Mac: the whole flow, its settings included, is a pop-up over the settings window (user's request).
+    private let isPopup: Bool
     
     /// The presentation context of the flow.
     enum PresentationFlow {
@@ -80,6 +82,7 @@ class AppLockSetupFlowCoordinator: FlowCoordinatorProtocol {
         self.presentingFlow = presentingFlow
         self.appLockService = appLockService
         self.navigationStackCoordinator = navigationStackCoordinator
+        isPopup = presentingFlow == .settings && ProcessInfo.processInfo.isRunningOnMac
         
         stateMachine = .init(state: .initial)
         configureStateMachine()
@@ -129,7 +132,7 @@ class AppLockSetupFlowCoordinator: FlowCoordinatorProtocol {
                 return presentingFlow == .settings ? .settings : .complete
             case (.settings, .changePIN):
                 return .createPIN(replacingExitingPIN: true)
-            case (.settings, .appLockDisabled):
+            case (.settings, .appLockDisabled), (.settings, .cancel):
                 return .complete
             default:
                 return nil
@@ -151,7 +154,8 @@ class AppLockSetupFlowCoordinator: FlowCoordinatorProtocol {
                 showBiometricsPrompt()
             case (.createPIN(let replacingExitingPIN), .settings):
                 if replacingExitingPIN {
-                    navigationStackCoordinator.setSheetCoordinator(nil) // Reveal the settings screen again.
+                    // Reveal the settings screen again.
+                    (isPopup ? modalNavigationStackCoordinator : navigationStackCoordinator).setSheetCoordinator(nil)
                 } else {
                     showSettings() // Biometrics was unavailable, push the settings screen now.
                 }
@@ -200,9 +204,21 @@ class AppLockSetupFlowCoordinator: FlowCoordinatorProtocol {
             } else {
                 navigationStackCoordinator.push(coordinator)
             }
+        } else if isPopup, case .createPIN(replacingExitingPIN: true) = stateMachine.state {
+            let stackCoordinator = NavigationStackCoordinator()
+            stackCoordinator.setRootCoordinator(coordinator)
+            modalNavigationStackCoordinator.setSheetCoordinator(stackCoordinator)
         } else {
             modalNavigationStackCoordinator.setRootCoordinator(coordinator)
-            navigationStackCoordinator.setSheetCoordinator(modalNavigationStackCoordinator)
+            presentModal()
+        }
+    }
+    
+    private func presentModal() {
+        navigationStackCoordinator.setSheetCoordinator(modalNavigationStackCoordinator) { [weak self] in
+            // The pop-up's settings can be closed with Escape too.
+            guard let self, isPopup, stateMachine.state == .settings else { return }
+            stateMachine.tryEvent(.cancel)
         }
     }
     
@@ -241,7 +257,7 @@ class AppLockSetupFlowCoordinator: FlowCoordinatorProtocol {
         }
         .store(in: &cancellables)
         modalNavigationStackCoordinator.setRootCoordinator(coordinator)
-        navigationStackCoordinator.setSheetCoordinator(modalNavigationStackCoordinator)
+        presentModal()
     }
     
     private func showSettings() {
@@ -256,6 +272,16 @@ class AppLockSetupFlowCoordinator: FlowCoordinatorProtocol {
             }
         }
         .store(in: &cancellables)
+        
+        if isPopup {
+            modalNavigationStackCoordinator.billieClosePane = { [weak self] in
+                guard let self, stateMachine.state == .settings else { return }
+                stateMachine.tryEvent(.cancel)
+            }
+            modalNavigationStackCoordinator.popToRoot(animated: false)
+            modalNavigationStackCoordinator.setRootCoordinator(coordinator, animated: false)
+            return
+        }
         
         navigationStackCoordinator.push(coordinator, animated: false) { [weak self] in
             self?.actionsSubject.send(.complete)
@@ -277,7 +303,11 @@ class AppLockSetupFlowCoordinator: FlowCoordinatorProtocol {
             navigationStackCoordinator.setSheetCoordinator(nil)
             actionsSubject.send(.complete)
         case .settings:
-            navigationStackCoordinator.pop()
+            if isPopup {
+                navigationStackCoordinator.setSheetCoordinator(nil)
+            } else {
+                navigationStackCoordinator.pop()
+            }
             actionsSubject.send(.complete)
         }
     }

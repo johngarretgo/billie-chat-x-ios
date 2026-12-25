@@ -40,6 +40,7 @@ final class BillieAccount {
         BillieThreadSummaries.shared.reset()
         BillieThreadNames.shared.reset()
         BillieActiveThreads.shared.reset()
+        BillieStatusMessage.shared.reset()
         NotificationCenter.default.post(name: .billieAccountConfigured, object: nil)
     }
 

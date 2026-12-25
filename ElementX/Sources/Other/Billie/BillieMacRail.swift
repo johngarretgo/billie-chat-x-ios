@@ -26,6 +26,7 @@ final class BillieMacRail {
     var presence = BilliePresence.online
     /// Off when the user turned off sharing their presence: others then always see them as offline.
     var sharesPresence = true
+    var canLinkNewDevice = true
 
     var selectSpace: ((SpaceServiceFilter?) -> Void)?
     var openRoom: ((String) -> Void)?
@@ -33,6 +34,9 @@ final class BillieMacRail {
     var showSettings: (() -> Void)?
     var setPresence: ((BilliePresence) -> Void)?
 
+    /// What others see.
+    var shownPresence: BilliePresence { sharesPresence ? presence : .offline }
+    
     /// Every space seen in the rail's spaces and their sub-spaces (set by the chat list).
     static var knownSpaceIDs = Set<String>()
     
@@ -109,11 +113,9 @@ struct BillieMacRailView: View {
             }
             VStack(spacing: 10) {
                 iconButton(\.notifications, label: "Inbox", isSelected: false) { BillieTabSwitcher.showInbox() }
-                // The profile picture opens the status and Settings menu (user's request: no separate Settings button).
+                iconButton(\.settings, label: L10n.commonSettings, isSelected: false) { rail.showSettings?() }
                 if let profile = rail.userProfile {
                     profileButton(profile)
-                } else {
-                    iconButton(\.settings, label: L10n.commonSettings, isSelected: false) { rail.showSettings?() }
                 }
             }
             .padding(.vertical, 12)
@@ -123,8 +125,6 @@ struct BillieMacRailView: View {
         .task { await BillieHiddenSpaces.shared.load() }
     }
 
-    private var shownPresence: BilliePresence { rail.sharesPresence ? rail.presence : .offline }
-    
     private func profileButton(_ profile: UserProfile) -> some View {
         Button { isShowingProfileMenu = true } label: {
             LoadableAvatarImage(url: profile.avatarURL,
@@ -133,24 +133,23 @@ struct BillieMacRailView: View {
                                 avatarSize: .custom(52),
                                 mediaProvider: rail.mediaProvider)
                 .overlay(alignment: .bottomTrailing) {
-                    BilliePresenceDot(presence: shownPresence, size: 13)
+                    BilliePresenceDot(presence: rail.shownPresence, size: 13)
                         .padding(2.5)
                         .background(Circle().fill(Color.compound.bgSubtleSecondary))
                 }
         }
         .buttonStyle(.plain)
         .popover(isPresented: $isShowingProfileMenu, arrowEdge: .trailing) {
-            BillieProfileMenu(profile: profile, presence: shownPresence, canChangePresence: rail.sharesPresence) { presence in
+            BillieProfileMenu(profile: profile) { action in
                 isShowingProfileMenu = false
-                rail.setPresence?(presence)
-            } onSettings: {
-                isShowingProfileMenu = false
-                // The settings window can't open while the menu is still closing.
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { rail.showSettings?() }
+                // Windows can't open while the menu is still closing.
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+                    if action == .settings { rail.showSettings?() } else { action.post() }
+                }
             }
         }
-        .accessibilityLabel("Status and settings, \(shownPresence.title)")
-        .help(shownPresence.title)
+        .accessibilityLabel("Account, \(rail.shownPresence.title)")
+        .help(rail.shownPresence.title)
     }
 
     private var separator: some View {
@@ -324,66 +323,5 @@ struct BilliePresenceDot: View {
             }
         }
         .frame(width: size, height: size)
-    }
-}
-
-/// Billie Chat X for Mac: the profile picture's menu, to pick a status or open Settings.
-struct BillieProfileMenu: View {
-    let profile: UserProfile
-    let presence: BilliePresence
-    let canChangePresence: Bool
-    let onPresence: (BilliePresence) -> Void
-    let onSettings: () -> Void
-    
-    var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            VStack(alignment: .leading, spacing: 1) {
-                Text(profile.displayName ?? profile.id)
-                    .font(.compound.bodyMDSemibold)
-                    .foregroundStyle(.compound.textPrimary)
-                Text(canChangePresence ? profile.id : "Your status is hidden from others. To pick one, turn on sharing your presence in Settings.")
-                    .font(.compound.bodySM)
-                    .foregroundStyle(.compound.textSecondary)
-            }
-            .padding(.horizontal, 10)
-            .padding(.vertical, 6)
-            Divider().padding(.vertical, 4)
-            ForEach(BilliePresence.allCases, id: \.self) { option in
-                row(title: option.title, isSelected: option == presence) { onPresence(option) } icon: {
-                    BilliePresenceDot(presence: option, size: 12)
-                }
-                .disabled(!canChangePresence)
-                .opacity(canChangePresence ? 1 : 0.45)
-            }
-            Divider().padding(.vertical, 4)
-            row(title: L10n.commonSettings, isSelected: false, action: onSettings) {
-                CompoundIcon(\.settings, size: .small, relativeTo: .compound.bodyLG)
-                    .foregroundStyle(.compound.iconSecondary)
-            }
-        }
-        .padding(8)
-        .frame(width: 250)
-        .presentationCompactAdaptation(.popover)
-    }
-    
-    private func row(title: String, isSelected: Bool, action: @escaping () -> Void, @ViewBuilder icon: () -> some View) -> some View {
-        Button(action: action) {
-            HStack(spacing: 10) {
-                icon().frame(width: 22, height: 22)
-                Text(title)
-                    .font(.compound.bodyMD)
-                    .foregroundStyle(.compound.textPrimary)
-                Spacer(minLength: 0)
-                if isSelected {
-                    CompoundIcon(\.check, size: .small, relativeTo: .compound.bodyLG)
-                        .foregroundStyle(.compound.iconPrimary)
-                }
-            }
-            .padding(.horizontal, 10)
-            .padding(.vertical, 7)
-            .contentShape(RoundedRectangle(cornerRadius: 6))
-        }
-        .buttonStyle(BillieHoverButtonStyle())
-        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }

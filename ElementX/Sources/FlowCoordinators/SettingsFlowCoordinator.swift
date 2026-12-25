@@ -83,6 +83,9 @@ class SettingsFlowCoordinator: FlowCoordinatorProtocol {
     // MARK: - Private
     
     private func presentSettingsScreen(animated: Bool) {
+        // Opening Settings asks twice (when the flow starts and for the route); a second window would reset the first's page.
+        guard billieMacSettings == nil else { return }
+        
         let settingsScreenCoordinator = SettingsScreenCoordinator(parameters: .init(userSession: flowParameters.userSession,
                                                                                     availableSessionsPublisher: flowParameters.availableSessionsPublisher,
                                                                                     isInSecondaryWindow: isInSecondaryWindow,

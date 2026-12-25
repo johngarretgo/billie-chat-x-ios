@@ -361,9 +361,7 @@ final nonisolated class AppSettings: @unchecked Sendable {
     
     /// Billie Chat X: the presence picked in Settings (online, busy or offline), kept across restarts.
     @UserPreference(key: "billiePresence", defaultValue: BilliePresence.online)
-    var billiePresence: BilliePresence {
-        didSet { NotificationCenter.default.post(name: .billiePresenceChanged, object: nil) }
-    }
+    var billiePresence: BilliePresence
     
     // MARK: - Feature Flags
     
@@ -483,8 +481,4 @@ nonisolated enum BilliePresence: String, Codable, CaseIterable {
         case .offline: "Offline"
         }
     }
-}
-
-extension Notification.Name {
-    static let billiePresenceChanged = Notification.Name("billiePresenceChanged")
 }

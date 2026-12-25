@@ -385,9 +385,13 @@ class HomeScreenViewModel: HomeScreenViewModelType, HomeScreenViewModelProtocol 
         let userSettings = userSettings
         rail.presence = userSettings.app.billiePresence
         rail.setPresence = { userSettings.app.billiePresence = $0 }
-        NotificationCenter.default.publisher(for: .billiePresenceChanged)
+        userSettings.app.billiePresencePublisher
             .receive(on: DispatchQueue.main)
-            .sink { _ in rail.presence = userSettings.app.billiePresence }
+            .sink { rail.presence = $0 }
+            .store(in: &cancellables)
+        userSettings.app.linkNewDeviceEnabledPublisher
+            .receive(on: DispatchQueue.main)
+            .sink { rail.canLinkNewDevice = $0 }
             .store(in: &cancellables)
         userSettings.account.sharePresencePublisher
             .receive(on: DispatchQueue.main)

@@ -108,6 +108,24 @@ struct PresenceServiceTests {
     }
     
     @Test
+    func pickingAStatusReportsItImmediately() async throws {
+        userSettings.account.sharePresence = true
+        userSettings.app.billiePresence = .online
+        let initialDeferred = deferFulfillment(sendsSubject) { $0.presence == .online }
+        let service = makeService(initialApplicationState: .active)
+        _ = try await initialDeferred.fulfill()
+        
+        let busyDeferred = deferFulfillment(sendsSubject) { $0.presence == .unavailable }
+        userSettings.app.billiePresence = .busy
+        _ = try await busyDeferred.fulfill()
+        
+        let offlineDeferred = deferFulfillment(sendsSubject) { $0.presence == .offline }
+        userSettings.app.billiePresence = .offline
+        _ = try await offlineDeferred.fulfill()
+        _ = service
+    }
+    
+    @Test
     func togglingSharingWhileActiveDrivesOnlineAndOffline() async throws {
         userSettings.account.sharePresence = false
         let initialDeferred = deferFulfillment(sendsSubject) { $0.presence == .offline }

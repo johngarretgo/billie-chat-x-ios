@@ -124,6 +124,11 @@ final class SettingsScreenCoordinator: CoordinatorProtocol {
     /// For the Mac's settings window, which has its own menu.
     var billieContext: SettingsScreenViewModel.Context { viewModel.context }
     
+    /// Opens the profile page right away, for a settings window that starts on it.
+    func billieOpenProfile() {
+        actionsSubject.send(.userDetails)
+    }
+    
     func toPresentable() -> AnyView {
         AnyView(SettingsScreen(context: viewModel.context))
     }

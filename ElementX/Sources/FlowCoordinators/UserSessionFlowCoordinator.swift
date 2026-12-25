@@ -277,6 +277,11 @@ class UserSessionFlowCoordinator: FlowCoordinatorProtocol {
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in self?.navigationTabCoordinator.selectedTab = .spaces }
             .store(in: &cancellables)
+        NotificationCenter.default.publisher(for: BillieProfileAction.notification)
+            .compactMap(BillieProfileAction.init)
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] action in self?.handleBillieProfileAction(action) }
+            .store(in: &cancellables)
         BillieCallWindow.shared.mediaProvider = flowParameters.userSession.mediaProvider
         BillieSettingsSync.shared.start(appSettings: flowParameters.userSession.userSettings.app)
         
@@ -470,6 +475,63 @@ class UserSessionFlowCoordinator: FlowCoordinatorProtocol {
             navigationTabCoordinator.setSheetCoordinator(coordinator.billieMacSettings ?? navigationStackCoordinator) { [weak self] in
                 self?.stateMachine.tryEvent(.dismissedSettingsScreen)
             }
+        }
+    }
+    
+    // MARK: - Billie Chat X for Mac: the profile menu
+    
+    private var billieLinkNewDeviceFlowCoordinator: LinkNewDeviceFlowCoordinator?
+    private var billieAccountPagePresenter: OAuthAccountSettingsPresenter?
+    
+    private func handleBillieProfileAction(_ action: BillieProfileAction) {
+        guard stateMachine.state == .tabBar else { return }
+        switch action {
+        case .settings:
+            handleAppRoute(.settings, animated: true)
+        case .editProfile:
+            BillieMacSettingsCoordinator.opensProfile = true
+            handleAppRoute(.settings, animated: true)
+        case .linkNewDevice:
+            startBillieLinkNewDeviceFlow()
+        case .logOut:
+            Task {
+                guard case let .success(hasOtherVerifiedDevice) = await userSession.clientProxy.hasDevicesToVerifyAgainst() else {
+                    flowParameters.userIndicatorController.submitIndicator(.init(title: L10n.errorUnknown))
+                    return
+                }
+                startSecureBackupLogoutFlow(hasOtherVerifiedDevice: hasOtherVerifiedDevice)
+            }
+        }
+    }
+    
+    private func startBillieLinkNewDeviceFlow() {
+        let stackCoordinator = NavigationStackCoordinator()
+        let coordinator = LinkNewDeviceFlowCoordinator(navigationStackCoordinator: stackCoordinator,
+                                                       appLockService: appLockService,
+                                                       flowParameters: flowParameters)
+        coordinator.actionsPublisher
+            .sink { [weak self] action in
+                guard let self else { return }
+                switch action {
+                case .dismiss:
+                    navigationTabCoordinator.setSheetCoordinator(nil)
+                case .requestOAuthAuthorisation(let url, let continuation):
+                    billieAccountPagePresenter = OAuthAccountSettingsPresenter(accountURL: url,
+                                                                               presentationAnchor: flowParameters.windowManager.mainWindow,
+                                                                               appMediator: flowParameters.appMediator,
+                                                                               userSession: userSession,
+                                                                               continuation: continuation)
+                    billieAccountPagePresenter?.start()
+                case .forceLogout:
+                    actionsSubject.send(.forceLogout)
+                }
+            }
+            .store(in: &cancellables)
+        
+        billieLinkNewDeviceFlowCoordinator = coordinator
+        coordinator.start()
+        navigationTabCoordinator.setSheetCoordinator(stackCoordinator) { [weak self] in
+            self?.billieLinkNewDeviceFlowCoordinator = nil
         }
     }
     
