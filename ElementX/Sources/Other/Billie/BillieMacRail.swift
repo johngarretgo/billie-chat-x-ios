@@ -309,7 +309,7 @@ struct BillieNewMenu: View {
     }
 }
 
-/// Green when online, amber when busy, a grey ring when offline.
+/// Green when online, red when busy, a grey ring when offline.
 struct BilliePresenceDot: View {
     let presence: BilliePresence
     let size: CGFloat
@@ -318,7 +318,7 @@ struct BilliePresenceDot: View {
         Group {
             switch presence {
             case .online: Circle().fill(Color(red: 0.13, green: 0.69, blue: 0.36))
-            case .busy: Circle().fill(Color(red: 0.95, green: 0.62, blue: 0.07))
+            case .busy: Circle().fill(Color(red: 0.88, green: 0.2, blue: 0.2))
             case .offline: Circle().strokeBorder(Color.compound.iconSecondary, lineWidth: size * 0.24)
             }
         }
