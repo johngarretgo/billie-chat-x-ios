@@ -265,7 +265,19 @@ class RoomSummaryProvider: RoomSummaryProviderProtocol {
         // Building the room summaries (SDK fetches + string building) and applying the
         // CollectionDifference can be expensive, so compute off the main actor and only
         // hop back to publish the result.
+        let previousRooms = rooms
         rooms = await Self.updatedRooms(from: diffs, on: rooms, eventStringBuilder: eventStringBuilder, name: name)
+        billieLogOlderLastMessages(previousRooms: previousRooms)
+    }
+    
+    /// Billie Chat X, temporary: a chat was seen dropping down the list and coming back. The list sorts by the last
+    /// message, so note when one goes back in time.
+    private func billieLogOlderLastMessages(previousRooms: [RoomSummary]) {
+        let previousDates = Dictionary(previousRooms.map { ($0.id, $0.lastMessageDate) }) { first, _ in first }
+        for (index, room) in rooms.enumerated() {
+            guard let previousDate = previousDates[room.id] ?? nil, (room.lastMessageDate ?? .distantPast) < previousDate else { continue }
+            MXLog.warning("\(name): the last message of \(room.id) went from \(previousDate) to \(room.lastMessageDate.map { "\($0)" } ?? "none"), now at \(index)")
+        }
     }
     
     @concurrent
