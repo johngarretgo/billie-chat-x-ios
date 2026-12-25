@@ -13,6 +13,9 @@ struct BookmarksScreen: View {
     @Environment(\.dismiss) private var dismiss
     
     private let store = BookmarkStore.shared
+    /// Text of bookmarked messages from encrypted chats (saved without a preview), decrypted on this device.
+    @State private var decryptedBodies: [String: String] = [:]
+    @State private var undecryptable: Set<String> = []
     /// Shown inside the Inbox rather than as its own sheet.
     var isEmbedded = false
     
@@ -62,6 +65,7 @@ struct BookmarksScreen: View {
             List {
                 ForEach(store.bookmarks) { bookmark in
                     Button { open(bookmark) } label: { row(bookmark) }
+                        .task(id: bookmark.id) { await decryptPreview(bookmark) }
                         .swipeActions {
                             Button(role: .destructive) {
                                 Task { _ = await store.remove(roomID: bookmark.room_id, eventID: bookmark.event_id) }
@@ -93,12 +97,23 @@ struct BookmarksScreen: View {
                     .foregroundStyle(.compound.textSecondary)
                     .lineLimit(1)
             }
-            Text(bookmark.body_preview ?? "Encrypted message — open to read")
+            let body = bookmark.body_preview ?? decryptedBodies[bookmark.id]
+            Text(body ?? (undecryptable.contains(bookmark.id) ? "Encrypted message — open to read" : "Decrypting…"))
                 .font(.compound.bodyMD)
-                .foregroundStyle(bookmark.body_preview == nil ? .compound.textSecondary : .compound.textPrimary)
+                .foregroundStyle(body == nil ? .compound.textSecondary : .compound.textPrimary)
                 .lineLimit(3)
         }
         .padding(.vertical, 4)
+    }
+    
+    private func decryptPreview(_ bookmark: BookmarkStore.Bookmark) async {
+        guard bookmark.body_preview == nil, decryptedBodies[bookmark.id] == nil else { return }
+        undecryptable.remove(bookmark.id)
+        if let body = await BillieMentions.decryptedBody(roomID: bookmark.room_id, eventID: bookmark.event_id) {
+            decryptedBodies[bookmark.id] = body
+        } else if !Task.isCancelled {
+            undecryptable.insert(bookmark.id)
+        }
     }
     
     private func open(_ bookmark: BookmarkStore.Bookmark) {

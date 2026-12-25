@@ -146,7 +146,8 @@ final class BillieMentions {
         let roomName: String
         let senderName: String
         let date: Date
-        let body: String
+        var body: String
+        var isEncrypted = false
         var id: String { eventID }
     }
 
@@ -183,12 +184,35 @@ final class BillieMentions {
                 }
             }
             loaded.append(Item(roomID: roomID, eventID: eventID, roomName: roomName, senderName: senderName,
-                               date: Date(timeIntervalSince1970: timestamp / 1000), body: body ?? "Encrypted message"))
+                               date: Date(timeIntervalSince1970: timestamp / 1000), body: body ?? "Decrypting…", isEncrypted: body == nil))
         }
         items = loaded
+        for item in loaded where item.isEncrypted {
+            Task {
+                let body = await Self.decryptedBody(roomID: item.roomID, eventID: item.eventID)
+                guard let index = items.firstIndex(where: { $0.id == item.id }) else { return }
+                items[index].body = body ?? "Encrypted message"
+                items[index].isEncrypted = false
+            }
+        }
+    }
+    
+    /// A message's text, decrypted on this device. The first try fails when the message's key isn't here yet, which
+    /// makes the SDK fetch it from the key backup, so keep trying for a while.
+    static func decryptedBody(roomID: String, eventID: String) async -> String? {
+        guard let roomProxy = await BillieAccount.shared.room(roomID) else { return nil }
+        for delay in [0, 1, 2, 3, 5, 8] {
+            try? await Task.sleep(for: .seconds(delay))
+            guard !Task.isCancelled else { return nil }
+            if case let .success(event) = await roomProxy.loadOrFetchEventDetails(for: eventID), let body = body(of: event) {
+                return body
+            }
+        }
+        return nil
     }
 
-    private static func body(of event: TimelineEvent) -> String? {
+    /// The text shown for a decrypted message: its body, or the kind of attachment.
+    static func body(of event: TimelineEvent) -> String? {
         guard case let .messageLike(content) = try? event.content(),
               case let .roomMessage(messageType, _) = content else { return nil }
         return switch messageType {
