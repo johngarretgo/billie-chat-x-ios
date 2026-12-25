@@ -6,6 +6,7 @@
 
 @testable import ElementX
 import Compound
+import MatrixRustSDK
 import SwiftUI
 import Testing
 
@@ -14,6 +15,14 @@ struct BillieFeaturesTests {
     func bookmarkIDMatchesBillieChat() {
         #expect(BookmarkStore.bookmarkID(roomID: "!abc:matrix.billease.ph", eventID: "$Xyz123-_ABCdef") == "bmk_081707f3")
         #expect(BookmarkStore.bookmarkID(roomID: "!a:b", eventID: "$1") == "bmk_7a936d41")
+    }
+    
+    @Test
+    func keysFromTheBackupShowNoWarning() {
+        #expect(EncryptionAuthenticity(shieldState: .grey(code: .authenticityNotGuaranteed)) == nil)
+        #expect(EncryptionAuthenticity(shieldState: .red(code: .sentInClear)) == .sentInClear(color: .red))
+        #expect(EncryptionAuthenticity(shieldState: .red(code: .mismatchedSender)) == .mismatchedSender(color: .red))
+        #expect(EncryptionAuthenticity(shieldState: .grey(code: .unknownDevice)) == .unknownDevice(color: .gray))
     }
     
     @Test
