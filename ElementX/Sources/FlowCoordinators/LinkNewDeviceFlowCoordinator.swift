@@ -113,7 +113,11 @@ class LinkNewDeviceFlowCoordinator: FlowCoordinatorProtocol {
                 case .signInManually, .signedIn:
                     fatalError("QR linking shouldn't send sign-in actions.")
                 case .startOver:
-                    navigationStackCoordinator.pop() // Pops back to the LinkNewDeviceScreen.
+                    if ProcessInfo.processInfo.isRunningOnMac {
+                        presentLinkNewDeviceScreen() // Makes a new code.
+                    } else {
+                        navigationStackCoordinator.pop() // Pops back to the LinkNewDeviceScreen.
+                    }
                 case .requestOAuthAuthorisation(let url, let continuation):
                     actionsSubject.send(.requestOAuthAuthorisation(url, continuation))
                 case .linkedDevice:
@@ -124,6 +128,11 @@ class LinkNewDeviceFlowCoordinator: FlowCoordinatorProtocol {
             }
             .store(in: &cancellables)
         
-        navigationStackCoordinator.push(coordinator)
+        if ProcessInfo.processInfo.isRunningOnMac {
+            // Billie Chat X for Mac: the screen before only prepares the code, so there's nothing to go back to.
+            navigationStackCoordinator.setRootCoordinator(coordinator)
+        } else {
+            navigationStackCoordinator.push(coordinator)
+        }
     }
 }

@@ -19,6 +19,17 @@ struct LinkNewDeviceScreen: View {
                 context.send(viewAction: .errorAction(action))
             }
             .backgroundStyle(.compound.bgCanvasDefault)
+        case .loading where isSingleOption, .readyToLink where isSingleOption:
+            // Billie Chat X for Mac: the QR code follows by itself.
+            ProgressView(L10n.screenLinkNewDeviceRootLoadingQrCode)
+                .controlSize(.large)
+                .font(.compound.bodyLG)
+                .foregroundStyle(.compound.textSecondary)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(.compound.bgSubtleSecondary)
+                .navigationTitle(L10n.commonLinkNewDevice)
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar { toolbar }
         default:
             FullscreenDialog(topPadding: 24, horizontalPadding: 24) {
                 mainContent
@@ -32,6 +43,8 @@ struct LinkNewDeviceScreen: View {
             .toolbar { toolbar }
         }
     }
+    
+    private var isSingleOption: Bool { !context.viewState.showLinkDesktopComputerButton }
     
     @ViewBuilder
     var mainContent: some View {

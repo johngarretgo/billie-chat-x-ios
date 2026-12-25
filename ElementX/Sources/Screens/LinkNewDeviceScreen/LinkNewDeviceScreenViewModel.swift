@@ -60,9 +60,22 @@ class LinkNewDeviceScreenViewModel: LinkNewDeviceScreenViewModelType, LinkNewDev
     private func checkQRCodeLoginSupport() async {
         if await clientProxy.isLoginWithQRCodeSupported {
             state.mode = .readyToLink(.idle)
+            startIfSingleOption()
         } else {
             state.mode = .error(.notSupported)
         }
+    }
+    
+    /// Billie Chat X for Mac: only a mobile device can be linked, so there's nothing to choose (user's request).
+    private func startIfSingleOption() {
+        guard !state.showLinkDesktopComputerButton else { return }
+        Task { await verifyAndLink(.mobileDevice) }
+    }
+    
+    /// The user cancelled the owner check: back to the choice, or close when there is none.
+    private func verificationCancelled() {
+        state.mode = .readyToLink(.idle)
+        if !state.showLinkDesktopComputerButton { actionsSubject.send(.dismiss) }
     }
     
     private func verifyAndLink(_ device: Device) async {
@@ -73,11 +86,11 @@ class LinkNewDeviceScreenViewModel: LinkNewDeviceScreenViewModelType, LinkNewDev
             break
         case .appLockPINRequired:
             guard await verifyWithAppLockPIN() else {
-                state.mode = .readyToLink(.idle)
+                verificationCancelled()
                 return
             }
         case .cancelled, .unverified:
-            state.mode = .readyToLink(.idle)
+            verificationCancelled()
             return
         case .error:
             // TODO: @pixlwave Failure UX is pending product confirmation; using the generic error state for now.
@@ -130,6 +143,7 @@ class LinkNewDeviceScreenViewModel: LinkNewDeviceScreenViewModelType, LinkNewDev
         case .startOver:
             // Reset to ready state to allow trying again.
             state.mode = .readyToLink(.idle)
+            startIfSingleOption()
         case .openSettings, .signInManually:
             MXLog.error("Unexpected error action: \(action)")
             actionsSubject.send(.dismiss)

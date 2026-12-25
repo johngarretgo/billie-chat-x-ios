@@ -63,7 +63,9 @@ struct QRCodeLoginScreenViewState: BindableState {
         case .linkDesktop, .linkMobile:
             switch state {
             case .displayCode, .confirmCode, .scan: true
-            case .linkDesktopInstructions, .displayQR, .error: false
+            // Billie Chat X for Mac: the QR code is the first screen, so there's no back button to leave with.
+            case .displayQR: ProcessInfo.processInfo.isRunningOnMac
+            case .linkDesktopInstructions, .error: false
             case .loginInstructions: false // Unreachable state.
             }
         }

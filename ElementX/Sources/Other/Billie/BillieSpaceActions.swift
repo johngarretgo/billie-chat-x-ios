@@ -16,6 +16,7 @@ enum BillieSpaceActions {
             guard info.unreadMessagesCount > 0 || info.unreadNotificationsCount > 0 || info.isMarkedUnread else { continue }
             if info.isMarkedUnread { _ = await room.flagAsUnread(false) }
             _ = await room.markAsRead(receiptType: .read)
+            Task { await BillieReadRepair.ensureRead(room, isPrivate: false) }
         }
     }
     

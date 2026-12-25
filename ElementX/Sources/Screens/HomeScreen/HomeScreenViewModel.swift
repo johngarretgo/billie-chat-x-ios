@@ -382,6 +382,17 @@ class HomeScreenViewModel: HomeScreenViewModelType, HomeScreenViewModelProtocol 
         rail.selectSpace = { [weak self] filter in self?.spaceFilterSubject.send(filter) }
         rail.openRoom = { [weak self] roomID in self?.process(viewAction: .selectRoom(roomIdentifier: roomID)) }
         rail.newRoom = { [weak self] in self?.process(viewAction: .startChat) }
+        let userSettings = userSettings
+        rail.presence = userSettings.app.billiePresence
+        rail.setPresence = { userSettings.app.billiePresence = $0 }
+        NotificationCenter.default.publisher(for: .billiePresenceChanged)
+            .receive(on: DispatchQueue.main)
+            .sink { _ in rail.presence = userSettings.app.billiePresence }
+            .store(in: &cancellables)
+        userSettings.account.sharePresencePublisher
+            .receive(on: DispatchQueue.main)
+            .sink { rail.sharesPresence = $0 }
+            .store(in: &cancellables)
         rail.showSettings = { [weak self] in self?.process(viewAction: .avatarAction(.showSettings)) }
         
         userSession.clientProxy.spaceService.spaceFilterPublisher
@@ -511,7 +522,12 @@ class HomeScreenViewModel: HomeScreenViewModelType, HomeScreenViewModelProtocol 
         var rooms = [HomeScreenRoom]()
         let seenInvites = userSettings.account.seenInvites
         
+        // Billie Chat X: the SDK's Unread filter still lets through chats whose stuck count is left out here.
+        let isUnreadFilterOn = state.bindings.filtersState.isFilterActive(.unreads)
+        
         for summary in roomSummaryProvider.roomListPublisher.value {
+            if isUnreadFilterOn, summary.joinRequestType == nil,
+               !summary.hasUnreadMessages, !summary.hasUnreadMentions, !summary.hasUnreadNotifications, !summary.isMarkedUnread { continue }
             let room = HomeScreenRoom(summary: summary,
                                       showAllActivity: userSettings.account.showAllRoomListActivity,
                                       seenInvites: seenInvites)

@@ -18,6 +18,10 @@ final class BillieAccount {
     private var accessToken: (() -> String?)?
     /// Finds a joined room, for Billie features that need the SDK's decrypted view of it.
     var roomProvider: ((String) async -> JoinedRoomProxyProtocol?)?
+    /// The server's account page, or its page for removing a device.
+    var accountPageProvider: ((_ removingDeviceID: String?) async -> URL?)?
+    /// The user's own master signing key, as this device knows it.
+    var masterKeyProvider: (() async -> String?)?
     private(set) var userID: String?
     private(set) var homeserver: String?
 

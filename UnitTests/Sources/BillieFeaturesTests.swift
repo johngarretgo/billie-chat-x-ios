@@ -259,6 +259,29 @@ struct BillieFeaturesTests {
         #expect(BillieWebRTCSession.candidateKind("nonsense") == "unknown")
     }
     
+    /// A count the SDK can't clear stays hidden, and messages that come later still count.
+    @Test
+    func readMarksHideOnlyStuckCounts() {
+        let read = Date(timeIntervalSince1970: 1000)
+        let later = Date(timeIntervalSince1970: 2000)
+        let one = BillieReadMarks.Counts(messages: 1)
+        let mark = BillieReadMarks.Mark(date: read, stuck: one)
+        
+        #expect(BillieReadMarks.apply(mark, counted: one, lastMessageDate: read).visible == .init())
+        // Loading older messages raises the SDK's count without anything new.
+        #expect(BillieReadMarks.apply(mark, counted: .init(messages: 5), lastMessageDate: read).visible == .init())
+        // A new message, with a notification.
+        #expect(BillieReadMarks.apply(mark, counted: .init(messages: 2, notifications: 1), lastMessageDate: later).visible == .init(messages: 1, notifications: 1))
+        
+        // Once the SDK's count clears, the mark goes, so the next message counts.
+        let cleared = BillieReadMarks.apply(mark, counted: .init(), lastMessageDate: read)
+        #expect(cleared.mark?.stuck == .init())
+        #expect(BillieReadMarks.apply(mark, counted: .init(), lastMessageDate: later).mark == nil)
+        if let clearedMark = cleared.mark {
+            #expect(BillieReadMarks.apply(clearedMark, counted: one, lastMessageDate: later).visible == one)
+        }
+    }
+    
     /// A sent picture gets a new address once it's uploaded: the message must load it from there.
     @Test
     @MainActor

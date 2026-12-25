@@ -301,14 +301,19 @@ class ClientProxy: ClientProxyProtocol {
         BillieDirectCalls.shared.configure(ownUserID: (try? client.userId()) ?? "",
                                            rooms: { [client] in client.rooms() },
                                            room: { [client] roomID in try? client.getRoom(roomId: roomID) })
+        BillieAccount.shared.accountPageProvider = { [weak self] deviceID in
+            if let deviceID { return await self?.accountURL(action: .deviceDelete(deviceId: deviceID)) }
+            if let url = await self?.accountURL(action: .devicesList) { return url }
+            return await self?.accountURL(action: .profile)
+        }
+        BillieAccount.shared.masterKeyProvider = { [client] in
+            guard let userID = try? client.userId() else { return nil }
+            return try? await client.encryption().userIdentity(userId: userID, fallbackToServer: false)?.masterKey()
+        }
         BillieAccount.shared.roomProvider = { [weak self] roomID in
             guard case let .joined(roomProxy) = await self?.roomForIdentifier(roomID) else { return nil }
             return roomProxy
         }
-        applyBilliePresence()
-        NotificationCenter.default.publisher(for: .billiePresenceChanged)
-            .sink { [weak self] _ in self?.applyBilliePresence() }
-            .store(in: &cancellables)
     }
     
     var userID: String {
@@ -1057,18 +1062,6 @@ class ClientProxy: ClientProxyProtocol {
         } catch {
             MXLog.error("Failed setting presence with error: \(error)")
             return .failure(.sdkError(error))
-        }
-    }
-    
-    /// Sends the presence picked in Settings (Billie Chat X).
-    private func applyBilliePresence() {
-        let presence = userSettings.app.billiePresence
-        Task { [client] in
-            do {
-                try await client.setPresence(presence: presence.rustValue, immediate: true)
-            } catch {
-                MXLog.error("Failed setting presence: \(error)")
-            }
         }
     }
     

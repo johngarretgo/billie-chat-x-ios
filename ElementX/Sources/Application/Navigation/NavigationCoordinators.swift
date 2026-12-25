@@ -682,7 +682,12 @@ struct NavigationSidebarDivider: View {
         transaction.disablesAnimations = !animated || (billieClosePane != nil && stackModules.isEmpty)
         
         withTransaction(transaction) {
-            stackModules.append(NavigationModule(coordinator, dismissalCallback: dismissalCallback))
+            // In the settings window, a section that opens late (Screen lock, after its PIN) takes General's place.
+            if billieClosePane != nil, stackModules.count == 1, stackModules.first?.coordinator is BillieGeneralPageCoordinator {
+                stackModules = [NavigationModule(coordinator, dismissalCallback: dismissalCallback)]
+            } else {
+                stackModules.append(NavigationModule(coordinator, dismissalCallback: dismissalCallback))
+            }
         }
     }
     

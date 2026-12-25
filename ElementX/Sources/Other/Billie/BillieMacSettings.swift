@@ -20,7 +20,10 @@ final class BillieMacSettingsCoordinator: CoordinatorProtocol {
         
         let context = settingsScreenCoordinator.billieContext
         pages.billieClosePane = { context.send(viewAction: .close) }
-        pages.setRootCoordinator(BilliePageCoordinator { BillieGeneralSettings(context: context) }, animated: false)
+        // General is a page like the others: going back to an empty stack doesn't always redraw on the Mac, which left
+        // the previous page showing.
+        pages.setRootCoordinator(BilliePageCoordinator { Color.compound.bgCanvasDefault.ignoresSafeArea() }, animated: false)
+        pages.push(BillieGeneralPageCoordinator(context: context), animated: false)
     }
     
     func stop() {
@@ -45,9 +48,21 @@ final class BilliePageCoordinator: CoordinatorProtocol {
     }
 }
 
+final class BillieGeneralPageCoordinator: CoordinatorProtocol {
+    private let context: SettingsScreenViewModel.Context
+    
+    init(context: SettingsScreenViewModel.Context) {
+        self.context = context
+    }
+    
+    func toPresentable() -> AnyView {
+        AnyView(BillieGeneralSettings(context: context))
+    }
+}
+
 struct BillieMacSettings: View {
     enum Page: Hashable {
-        case profile, notifications, encryption, moderation, reportProblem, crashReports
+        case profile, devices, notifications, encryption, moderation, reportProblem, crashReports
         case general, stickers, bookmarks, mediaQuality, screenLock, analytics, labs, about, developerOptions, deleteAccount
     }
     
@@ -58,7 +73,6 @@ struct BillieMacSettings: View {
         /// Extra words the search finds the row by.
         var keywords = ""
         var page: Page?
-        var opensElsewhere = false
         var showsBadge = false
         let action: () -> Void
     }
@@ -88,9 +102,15 @@ struct BillieMacSettings: View {
         .environment(\.compoundListIsFlat, true)
         .frame(minWidth: 700, idealWidth: 980, maxWidth: 980, minHeight: 480, idealHeight: 740, maxHeight: 740)
         .presentationSizing(.fitted)
-        // A page that finishes closes itself, which leaves General showing.
+        // A page that finishes closes itself, and General takes its place.
         .onChange(of: pages.stackCoordinators.isEmpty) { _, isEmpty in
-            if isEmpty { selection = .general }
+            guard isEmpty, pages.stackCoordinators.isEmpty else { return }
+            selection = .general
+            showGeneral()
+        }
+        // Screen lock shows its page only after the PIN, by when General is selected.
+        .onChange(of: pages.stackCoordinators.first is BillieGeneralPageCoordinator) {
+            if selection == .general, let first = pages.stackCoordinators.first, !(first is BillieGeneralPageCoordinator) { selection = .screenLock }
         }
         .sheet(isPresented: $context.isPresentingStatusPicker) {
             SettingsScreenUserStatusPickerView { action in
@@ -254,12 +274,7 @@ struct BillieMacSettings: View {
                     .lineLimit(1)
                 Spacer(minLength: 0)
                 if item.showsBadge { BadgeView(size: 8) }
-                if item.opensElsewhere {
-                    CompoundIcon(\.popOut, size: .xSmall, relativeTo: .compound.bodyMD)
-                        .foregroundStyle(.compound.iconTertiary)
-                } else {
-                    chevron
-                }
+                chevron
             }
             .padding(.horizontal, 14)
             .frame(height: 46)
@@ -296,11 +311,15 @@ struct BillieMacSettings: View {
     private var accountItems: [Item] {
         let state = context.viewState
         var items = [Item]()
-        if let url = state.accountProfileURL {
-            items.append(Item(id: "account", title: "Manage account", icon: \.devices, keywords: "devices sessions password email", opensElsewhere: true) {
-                context.send(viewAction: .manageAccount(url: url))
-            })
-        }
+        items.append(Item(id: "account", title: "Manage account", icon: \.devices, keywords: "devices sessions password email", page: .devices) {
+            let context = context
+            push {
+                BillieDevicesScreen(ownDeviceID: context.viewState.deviceID,
+                                    onLinkNewDevice: context.viewState.showLinkNewDeviceButton ? { context.send(viewAction: .linkNewDevice) } : nil,
+                                    onRemoveThisDevice: { context.send(viewAction: .logout) },
+                                    onOpenPage: { context.send(viewAction: .manageAccount(url: $0)) })
+            }
+        })
         if state.showLinkNewDeviceButton {
             items.append(Item(id: "link", title: L10n.commonLinkNewDevice, icon: \.qrCode, keywords: "qr phone sign in") { context.send(viewAction: .linkNewDevice) })
         }
@@ -336,7 +355,7 @@ struct BillieMacSettings: View {
     private var appItems: [Item] {
         let state = context.viewState
         var items = [
-            Item(id: "general", title: "General", icon: \.settings, keywords: "appearance theme dark light text size message style presence status", page: .general) { },
+            Item(id: "general", title: "General", icon: \.settings, keywords: "appearance theme dark light text size message style presence status", page: .general) { showGeneral() },
             Item(id: "stickers", title: "Stickers & emoji", icon: \.sticker, page: .stickers) {
                 let mediaProvider = context.mediaProvider
                 push { BillieStickerPackScreen(mediaProvider: mediaProvider, isEmbedded: true) }
@@ -371,6 +390,10 @@ struct BillieMacSettings: View {
         }
         selection = page
         action()
+    }
+    
+    private func showGeneral() {
+        pages.push(BillieGeneralPageCoordinator(context: context), animated: false)
     }
     
     private func push(@ViewBuilder _ view: @escaping () -> some View) {

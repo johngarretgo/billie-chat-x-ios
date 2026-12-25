@@ -103,18 +103,15 @@ struct BillieScreenHeader<Avatar: View, Buttons: View>: View {
         if let spaceSettingsID {
             Button { BillieSpaceSettings.open(spaceID: spaceSettingsID) } label: {
                 HStack(spacing: 6) {
-                    CompoundIcon(\.space, size: .small, relativeTo: .compound.bodyLG)
-                        .foregroundStyle(.compound.iconAccentPrimary)
+                    spaceAvatar(spaceSettingsID)
                     // Billie Chat X for Mac: the same font and size as the Chats pill (user's request).
                     Text(title)
                         .font(.compound.bodyMD)
                         .foregroundStyle(.compound.textPrimary)
                         .lineLimit(1)
-                    CompoundIcon(\.settings, size: .xSmall, relativeTo: .compound.bodyMD)
-                        .foregroundStyle(.compound.iconSecondary)
                 }
-                .padding(.leading, 12)
-                .padding(.trailing, 10)
+                .padding(.leading, 8)
+                .padding(.trailing, 12)
                 .padding(.vertical, ProcessInfo.processInfo.isRunningOnMac ? 7 : 5)
                 .background(Capsule().fill(Color.compound.bgSubtleSecondary))
                 .billiePillOutline()
@@ -161,6 +158,19 @@ struct BillieScreenHeader<Avatar: View, Buttons: View>: View {
             .accessibilityLabel("\(title), switch between chats and spaces")
         } else {
             titleText
+        }
+    }
+
+    /// The space's own picture (user's request), or the space icon until the space is known.
+    @ViewBuilder
+    private func spaceAvatar(_ spaceID: String) -> some View {
+        if let space = BillieMacRail.shared.allFilters.first(where: { $0.room.id == spaceID }) {
+            RoomAvatarImage(avatar: .space(id: spaceID, name: space.room.name, avatarURL: space.room.avatarURL),
+                            avatarSize: .custom(22),
+                            mediaProvider: BillieMacRail.shared.mediaProvider)
+        } else {
+            CompoundIcon(\.space, size: .small, relativeTo: .compound.bodyLG)
+                .foregroundStyle(.compound.iconAccentPrimary)
         }
     }
 
