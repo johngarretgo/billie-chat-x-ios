@@ -15,6 +15,23 @@ public enum CompoundListKind {
     case plain
 }
 
+public extension EnvironmentValues {
+    /// Billie Chat X: grey cards on a plain background with blue switches, instead of white cards on grey
+    /// (the Mac's settings window).
+    @Entry var compoundListIsFlat = false
+}
+
+private struct InsetListBackground: ViewModifier {
+    @Environment(\.compoundListIsFlat) private var isFlat
+    
+    func body(content: Content) -> some View {
+        let color: Color = isFlat ? .compound.bgCanvasDefault : .compound.bgSubtleSecondaryLevel0
+        content
+            .background(color.ignoresSafeArea())
+            .preference(key: CompoundBackgroundPreferenceKey.self, value: .color(color))
+    }
+}
+
 public extension View {
     /// Styles a list using the Compound design tokens.
     @ViewBuilder
@@ -23,8 +40,7 @@ public extension View {
         case .inset:
             environment(\.defaultMinListRowHeight, 48)
                 .scrollContentBackground(.hidden)
-                .background(Color.compound.bgSubtleSecondaryLevel0.ignoresSafeArea())
-                .preference(key: CompoundBackgroundPreferenceKey.self, value: .color(.compound.bgSubtleSecondaryLevel0))
+                .modifier(InsetListBackground())
         case .plain:
             listStyle(.plain)
                 .environment(\.defaultMinListRowHeight, 48)

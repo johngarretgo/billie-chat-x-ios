@@ -15,7 +15,7 @@ struct BlockedUsersScreen: View {
     var body: some View {
         content
             .compoundList()
-            .navigationBarTitleDisplayMode(.inline)
+            .billiePageTitle()
             .navigationTitle(L10n.commonBlockedUsers)
             .alert(item: $context.alertInfo)
             .disabled(context.viewState.processingUserID != nil)

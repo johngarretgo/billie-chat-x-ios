@@ -24,7 +24,7 @@ struct MediaUploadQualitySettingsScreen: View {
         }
         .compoundList()
         .navigationTitle(L10n.commonMediaUploadQuality)
-        .navigationBarTitleDisplayMode(.inline)
+        .billiePageTitle()
     }
 }
 

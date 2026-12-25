@@ -125,10 +125,12 @@ final class BillieCrashReports: NSObject, MXMetricManagerSubscriber {
 /// Settings → Crash reports: the saved reports, each shareable (for example by AirDrop).
 struct BillieCrashReportsScreen: View {
     @Environment(\.dismiss) private var dismiss
+    /// Shown inside the settings window rather than as its own sheet.
+    var isEmbedded = false
     @State private var reports = BillieCrashReports.reports
     
     var body: some View {
-        NavigationStack {
+        BillieEmbeddedPage(isEmbedded: isEmbedded) {
             Form {
                 if reports.isEmpty {
                     Text("No crash reports yet. iPhone delivers a report the next time the app opens after a crash; it can take a few minutes.")
@@ -158,10 +160,12 @@ struct BillieCrashReportsScreen: View {
             }
             .compoundList()
             .navigationTitle("Crash reports")
-            .navigationBarTitleDisplayMode(.inline)
+            .billiePageTitle()
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button(L10n.actionDone) { dismiss() }
+                if !isEmbedded {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button(L10n.actionDone) { dismiss() }
+                    }
                 }
             }
             .onAppear { reports = BillieCrashReports.reports }

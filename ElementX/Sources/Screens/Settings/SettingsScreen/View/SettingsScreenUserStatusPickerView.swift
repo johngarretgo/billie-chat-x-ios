@@ -17,7 +17,7 @@ struct SettingsScreenUserStatusPickerView: View {
         ElementNavigationStack {
             list
                 .navigationTitle(L10n.screenSettingsUserStatusPlaceholder)
-                .navigationBarTitleDisplayMode(.inline)
+                .billiePageTitle()
                 .toolbar { toolbar }
         }
     }

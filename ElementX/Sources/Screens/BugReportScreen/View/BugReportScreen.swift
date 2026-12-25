@@ -34,7 +34,7 @@ struct BugReportScreen: View {
         .scrollDismissesKeyboard(.immediately)
         .compoundList()
         .navigationTitle(L10n.commonReportAProblem)
-        .navigationBarTitleDisplayMode(.inline)
+        .billiePageTitle()
         .toolbar { toolbar }
         .interactiveDismissDisabled()
         .task(id: selectedScreenshot) {

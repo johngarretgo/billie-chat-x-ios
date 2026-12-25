@@ -41,7 +41,10 @@ struct BillieTabButtons: View {
             button(\.search, label: L10n.actionSearch, isSelected: current == .search) {
                 if current != .search { BillieTabSwitcher.select(.search) }
             }
-            button(\.notifications, label: "Inbox") { BillieTabSwitcher.showInbox() }
+            // Billie Chat X for Mac: the inbox is in the left rail, above the profile picture (user's request).
+            if !BillieMacLayout.isMac {
+                button(\.notifications, label: "Inbox") { BillieTabSwitcher.showInbox() }
+            }
             if let onNew {
                 button(\.plus, label: newLabel, action: onNew)
             }
@@ -176,18 +179,33 @@ enum BillieSpaceSettings {
     /// What to show once the space is open.
     enum Request { case settings, members, invite }
     
-    private static var pending: (spaceID: String, request: Request)?
+    private static var pending: (spaceID: String, request: Request, roomProxy: JoinedRoomProxyProtocol?)?
+    
+    /// Posted on the Mac with the space's ID; the Chats flow loads the space, then shows the page.
+    static let openPage = Notification.Name("billieSpaceSettingsOpenPage")
     
     static func open(spaceID: String, request: Request = .settings) {
-        pending = (spaceID, request)
-        BillieRouter.open(.room(roomID: spaceID, via: []))
+        pending = (spaceID, request, nil)
+        if ProcessInfo.processInfo.isRunningOnMac {
+            BillieTabSwitcher.select(.chats)
+            NotificationCenter.default.post(name: openPage, object: nil, userInfo: ["spaceID": spaceID])
+        } else {
+            BillieRouter.open(.room(roomID: spaceID, via: []))
+        }
+    }
+    
+    /// Hands over the loaded space, so its page can show at once. False when something else was asked for meanwhile.
+    static func setLoaded(_ roomProxy: JoinedRoomProxyProtocol) -> Bool {
+        guard pending?.spaceID == roomProxy.id else { return false }
+        pending?.roomProxy = roomProxy
+        return true
     }
     
     /// What the space flow that just started should show, if anything; clears the request.
-    static func takeRequest(for spaceID: String) -> Request? {
+    static func takeRequest(for spaceID: String) -> (request: Request, roomProxy: JoinedRoomProxyProtocol?)? {
         guard let pending, pending.spaceID == spaceID else { return nil }
         self.pending = nil
-        return pending.request
+        return (pending.request, pending.roomProxy)
     }
 }
 

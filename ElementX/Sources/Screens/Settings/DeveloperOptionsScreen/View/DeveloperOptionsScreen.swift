@@ -205,7 +205,7 @@ struct DeveloperOptionsScreen: View {
         // This screen is presented over the app's own snow, which it would otherwise hide.
         .particleEffect(context.snowEnabled ? .snow : nil)
         .navigationTitle(L10n.commonDeveloperOptions)
-        .navigationBarTitleDisplayMode(.inline)
+        .billiePageTitle()
         .toolbar { toolbar }
     }
     

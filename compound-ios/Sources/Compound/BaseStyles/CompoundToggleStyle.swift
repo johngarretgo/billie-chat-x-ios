@@ -18,12 +18,14 @@ public extension ToggleStyle where Self == CompoundToggleStyle {
 ///
 /// The toggle is given the form row label style and is tinted correctly.
 public struct CompoundToggleStyle: ToggleStyle {
+    @Environment(\.compoundListIsFlat) private var compoundListIsFlat
+    
     public func makeBody(configuration: Configuration) -> some View {
         Toggle(isOn: configuration.$isOn) {
             configuration.label
                 .foregroundColor(.compound.textPrimary)
         }
-        .tint(.compound.iconAccentTertiary)
+        .tint(compoundListIsFlat ? Color(red: 0.2, green: 0.4, blue: 0.92) : .compound.iconAccentTertiary)
     }
 }
 

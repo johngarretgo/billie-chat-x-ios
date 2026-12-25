@@ -38,7 +38,7 @@ struct AppLockSetupSettingsScreen: View {
         }
         .compoundList()
         .navigationTitle(L10n.commonScreenLock)
-        .navigationBarTitleDisplayMode(.inline)
+        .billiePageTitle()
         .alert(item: $context.alertInfo)
     }
 }

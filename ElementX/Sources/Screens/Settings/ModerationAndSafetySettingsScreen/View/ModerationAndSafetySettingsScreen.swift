@@ -20,7 +20,7 @@ struct ModerationAndSafetySettingsScreen: View {
         }
         .compoundList()
         .navigationTitle(L10n.commonModerationAndSafety)
-        .navigationBarTitleDisplayMode(.inline)
+        .billiePageTitle()
     }
     
     private var sharePresenceSection: some View {

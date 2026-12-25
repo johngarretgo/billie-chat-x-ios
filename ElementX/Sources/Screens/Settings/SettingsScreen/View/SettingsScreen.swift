@@ -294,7 +294,7 @@ struct SettingsScreen: View {
     }
 }
 
-private extension AppAppearance {
+extension AppAppearance {
     var name: String {
         switch self {
         case .system:

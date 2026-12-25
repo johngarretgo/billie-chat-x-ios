@@ -22,7 +22,7 @@ struct LabsScreen: View {
         }
         .compoundList()
         .navigationTitle(L10n.screenLabsTitle)
-        .navigationBarTitleDisplayMode(.inline)
+        .billiePageTitle()
     }
     
     private var header: some View {

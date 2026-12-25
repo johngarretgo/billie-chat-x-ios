@@ -121,6 +121,9 @@ final class SettingsScreenCoordinator: CoordinatorProtocol {
     
     // MARK: - Public
     
+    /// For the Mac's settings window, which has its own menu.
+    var billieContext: SettingsScreenViewModel.Context { viewModel.context }
+    
     func toPresentable() -> AnyView {
         AnyView(SettingsScreen(context: viewModel.context))
     }

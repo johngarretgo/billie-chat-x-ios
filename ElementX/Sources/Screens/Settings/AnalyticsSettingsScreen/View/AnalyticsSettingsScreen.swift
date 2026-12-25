@@ -18,7 +18,7 @@ struct AnalyticsSettingsScreen: View {
         }
         .compoundList()
         .navigationTitle(L10n.commonAnalytics)
-        .navigationBarTitleDisplayMode(.inline)
+        .billiePageTitle()
     }
     
     var analyticsSection: some View {

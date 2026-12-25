@@ -10,19 +10,23 @@ import SwiftUI
 /// Your personal stickers and emoji (`im.ponies.user_emotes`, shared with Billie Chat): rename, switch between sticker and emoji, remove.
 struct BillieStickerPackScreen: View {
     let mediaProvider: MediaProviderProtocol?
+    /// Shown inside the settings window rather than as its own sheet.
+    var isEmbedded = false
     @State private var model = BillieStickerPackModel()
     @State private var renaming: BillieStickerPackModel.Item?
     @State private var newShortcode = ""
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        NavigationStack {
+        BillieEmbeddedPage(isEmbedded: isEmbedded) {
             content
                 .navigationTitle("My stickers & emoji")
-                .navigationBarTitleDisplayMode(.inline)
+                .billiePageTitle()
                 .toolbar {
-                    ToolbarItem(placement: .confirmationAction) {
-                        Button(L10n.actionDone) { dismiss() }
+                    if !isEmbedded {
+                        ToolbarItem(placement: .confirmationAction) {
+                            Button(L10n.actionDone) { dismiss() }
+                        }
                     }
                 }
                 .task { await model.load() }

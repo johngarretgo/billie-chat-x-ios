@@ -35,6 +35,8 @@ class SettingsFlowCoordinator: FlowCoordinatorProtocol {
     // periphery:ignore - retaining purpose
     private var appLockSetupFlowCoordinator: AppLockSetupFlowCoordinator?
     private var bugReportFlowCoordinator: BugReportFlowCoordinator?
+    /// The Mac's settings window, which shows `navigationStackCoordinator` beside its menu.
+    private(set) var billieMacSettings: BillieMacSettingsCoordinator?
     // periphery:ignore - retaining purpose
     private var encryptionSettingsFlowCoordinator: EncryptionSettingsFlowCoordinator?
     // periphery:ignore - retaining purpose
@@ -145,6 +147,11 @@ class SettingsFlowCoordinator: FlowCoordinatorProtocol {
                 }
             }
             .store(in: &cancellables)
+        
+        if ProcessInfo.processInfo.isRunningOnMac, !isInSecondaryWindow {
+            billieMacSettings = BillieMacSettingsCoordinator(settingsScreenCoordinator: settingsScreenCoordinator, pages: navigationStackCoordinator)
+            return
+        }
         
         navigationStackCoordinator.setRootCoordinator(settingsScreenCoordinator, animated: animated)
     }

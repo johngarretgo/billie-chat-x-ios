@@ -26,7 +26,7 @@ struct LegalInformationScreen: View {
         }
         .compoundList()
         .navigationTitle(L10n.commonAbout)
-        .navigationBarTitleDisplayMode(.inline)
+        .billiePageTitle()
     }
 }
 

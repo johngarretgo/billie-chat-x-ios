@@ -30,7 +30,7 @@ struct SecureBackupScreen: View {
         }
         .compoundList()
         .navigationTitle(L10n.commonEncryption)
-        .navigationBarTitleDisplayMode(.inline)
+        .billiePageTitle()
         .alert(item: $context.alertInfo)
     }
     

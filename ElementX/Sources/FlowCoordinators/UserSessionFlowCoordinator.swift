@@ -467,7 +467,7 @@ class UserSessionFlowCoordinator: FlowCoordinatorProtocol {
         } else {
             settingsFlowCoordinator = coordinator
             
-            navigationTabCoordinator.setSheetCoordinator(navigationStackCoordinator) { [weak self] in
+            navigationTabCoordinator.setSheetCoordinator(coordinator.billieMacSettings ?? navigationStackCoordinator) { [weak self] in
                 self?.stateMachine.tryEvent(.dismissedSettingsScreen)
             }
         }

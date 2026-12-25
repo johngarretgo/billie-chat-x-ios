@@ -103,6 +103,7 @@ struct BillieMacRailView: View {
                 .padding(.vertical, 10)
             }
             VStack(spacing: 10) {
+                iconButton(\.notifications, label: "Inbox", isSelected: false) { BillieTabSwitcher.showInbox() }
                 // The profile picture opens Settings (user's request: no separate Settings button).
                 if let profile = rail.userProfile {
                     Button { rail.showSettings?() } label: {

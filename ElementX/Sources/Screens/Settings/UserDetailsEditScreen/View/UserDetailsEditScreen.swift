@@ -30,7 +30,7 @@ struct UserDetailsEditScreen: View {
         .compoundList()
         .scrollDismissesKeyboard(.immediately)
         .navigationTitle(L10n.screenEditProfileTitle)
-        .navigationBarTitleDisplayMode(.inline)
+        .billiePageTitle()
         .navigationBarBackButtonHidden(context.viewState.canSave)
         .toolbar { toolbar }
         .alert(item: $context.alertInfo)

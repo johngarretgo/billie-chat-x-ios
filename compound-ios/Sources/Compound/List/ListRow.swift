@@ -35,6 +35,8 @@ public enum ListRowPadding {
 }
 
 public struct ListRow<Icon: View, DetailsIcon: View, CustomContent: View, SelectionValue: Hashable>: View {
+    @Environment(\.compoundListIsFlat) private var compoundListIsFlat
+    
     @Environment(\.isEnabled) private var isEnabled
     
     let label: ListRowLabel<Icon>
@@ -65,8 +67,8 @@ public struct ListRow<Icon: View, DetailsIcon: View, CustomContent: View, Select
         rowContent
             .buttonStyle(ListRowButtonStyle())
             .listRowInsets(EdgeInsets())
-            .listRowBackground(Color.compound.bgCanvasDefaultLevel1)
-            .listRowSeparatorTint(ListRowColor.separatorTint)
+            .listRowBackground(compoundListIsFlat ? Color.compound.bgSubtleSecondary : .compound.bgCanvasDefaultLevel1)
+            .listRowSeparatorTint(compoundListIsFlat ? .compound.borderInteractiveSecondary : ListRowColor.separatorTint)
     }
     
     @ViewBuilder

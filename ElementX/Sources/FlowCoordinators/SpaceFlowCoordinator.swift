@@ -150,9 +150,14 @@ class SpaceFlowCoordinator: FlowCoordinatorProtocol {
     /// Billie Chat X for Mac: the space name in the chat list header asked for this space's settings.
     private func openSettingsIfRequested() {
         let spaceID = entryPoint.spaceID
-        guard let request = BillieSpaceSettings.takeRequest(for: spaceID) else { return }
+        guard let (request, roomProxy) = BillieSpaceSettings.takeRequest(for: spaceID) else { return }
         billieOpenedForSettings = true
-        perform(request)
+        if let roomProxy {
+            // Already loaded: show the page in the same update as the space, so the lobby isn't seen first.
+            show(request, roomProxy: roomProxy)
+        } else {
+            perform(request)
+        }
     }
     
     private func perform(_ request: BillieSpaceSettings.Request) {
@@ -160,13 +165,19 @@ class SpaceFlowCoordinator: FlowCoordinatorProtocol {
         Task {
             guard case .joined(let roomProxy) = await flowParameters.userSession.clientProxy.roomForIdentifier(spaceID),
                   stateMachine.state == .space else { return } // The user may have moved on while the room loaded.
-            switch request {
-            case .settings:
-                stateMachine.tryEvent(.startSettingsFlow, userInfo: roomProxy)
-            case .members:
-                stateMachine.tryEvent(.startMembersFlow, userInfo: roomProxy)
-            case .invite:
-                stateMachine.tryEvent(.startMembersFlow, userInfo: roomProxy)
+            show(request, roomProxy: roomProxy)
+        }
+    }
+    
+    private func show(_ request: BillieSpaceSettings.Request, roomProxy: JoinedRoomProxyProtocol) {
+        switch request {
+        case .settings:
+            stateMachine.tryEvent(.startSettingsFlow, userInfo: roomProxy)
+        case .members:
+            stateMachine.tryEvent(.startMembersFlow, userInfo: roomProxy)
+        case .invite:
+            stateMachine.tryEvent(.startMembersFlow, userInfo: roomProxy)
+            Task {
                 try? await Task.sleep(for: .milliseconds(600))
                 membersFlowCoordinator?.billiePresentInvite()
             }

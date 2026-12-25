@@ -317,6 +317,33 @@ class ChatsTabFlowCoordinator: FlowCoordinatorProtocol {
         }
     }
     
+    /// Billie Chat X: closes what the detail column shows, leaving the lobby.
+    private func billieCloseDetail() {
+        // Other states would hit the error handler.
+        guard case .roomList(let detailState) = stateMachine.state else { return }
+        switch detailState {
+        case .room:
+            // A space's settings open as a room flow; let it tidy its stack first (Lobby did nothing there).
+            roomFlowCoordinator?.clearRoute(animated: false)
+            stateMachine.processEvent(.deselectRoom)
+        case .space:
+            spaceFlowCoordinator?.clearRoute(animated: false)
+            stateMachine.processEvent(.finishedSpaceFlow)
+        case nil: break
+        }
+    }
+    
+    /// Billie Chat X for Mac: opens a space's settings or members. The space loads first, while the current page stays,
+    /// so the lobby doesn't flash up before it.
+    private func billieOpenSpacePage(spaceID: String) async {
+        guard case .success(let spaceRoomListProxy) = await userSession.clientProxy.spaceService.spaceRoomList(spaceID: spaceID),
+              case .joined(let roomProxy) = await userSession.clientProxy.roomForIdentifier(spaceID),
+              case .roomList = stateMachine.state,
+              BillieSpaceSettings.setLoaded(roomProxy) else { return }
+        billieCloseDetail()
+        stateMachine.processEvent(.startSpaceFlow, userInfo: .init(animated: false, spaceRoomListProxy: spaceRoomListProxy))
+    }
+    
     /// Billie Chat X: where the next Start chat flow begins (the Mac rail's + menu can open Create room directly).
     private var billieStartChatEntryPoint: StartChatFlowCoordinatorEntryPoint = .startChat
     
@@ -333,18 +360,14 @@ class ChatsTabFlowCoordinator: FlowCoordinatorProtocol {
             .filter { $0.object as? String == "chats" }
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in
-                // Close what the detail column shows; other states would hit the error handler.
-                guard let self, case .roomList(let detailState) = stateMachine.state else { return }
-                switch detailState {
-                case .room:
-                    // A space's settings open as a room flow; let it tidy its stack first (Lobby did nothing there).
-                    roomFlowCoordinator?.clearRoute(animated: false)
-                    stateMachine.processEvent(.deselectRoom)
-                case .space:
-                    spaceFlowCoordinator?.clearRoute(animated: false)
-                    stateMachine.processEvent(.finishedSpaceFlow)
-                case nil: break
-                }
+                self?.billieCloseDetail()
+            }
+            .store(in: &cancellables)
+        NotificationCenter.default.publisher(for: BillieSpaceSettings.openPage)
+            .compactMap(BillieLobbyAction.spaceID(from:))
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] spaceID in
+                Task { await self?.billieOpenSpacePage(spaceID: spaceID) }
             }
             .store(in: &cancellables)
         for (name, isSpace) in [(BillieLobbyAction.addRoomToSpace, false), (BillieLobbyAction.addSpaceToSpace, true)] {

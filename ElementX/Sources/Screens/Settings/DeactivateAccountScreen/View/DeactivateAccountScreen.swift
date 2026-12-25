@@ -29,7 +29,7 @@ struct DeactivateAccountScreen: View {
             .background(Color.compound.bgSubtleSecondaryLevel0.ignoresSafeArea())
         }
         .navigationTitle(L10n.screenDeactivateAccountTitle)
-        .navigationBarTitleDisplayMode(.inline)
+        .billiePageTitle()
         .alert(item: $context.alertInfo)
     }
     

@@ -24,7 +24,7 @@ struct LocationSharingSettingsScreen: View {
         }
         .compoundList()
         .navigationTitle(L10n.commonLocationSharing)
-        .navigationBarTitleDisplayMode(.inline)
+        .billiePageTitle()
     }
     
     @ViewBuilder

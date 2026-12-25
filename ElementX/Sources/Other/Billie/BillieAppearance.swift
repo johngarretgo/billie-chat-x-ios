@@ -30,17 +30,25 @@ enum BillieAppearance {
 
 /// Settings rows: Message style and Text size.
 struct BillieAppearanceSection: View {
+    var body: some View {
+        Section {
+            BillieAppearanceRows()
+        } header: {
+            Text("Appearance")
+                .compoundListSectionHeader()
+        }
+    }
+}
+
+struct BillieAppearanceRows: View {
     @AppStorage(BillieAppearance.compactKey) private var isCompact = BillieAppearance.compactByDefault
 
     var body: some View {
-        Section {
+        Group {
             ListRow(label: .default(title: "Message style", icon: \.chat),
                     kind: .picker(selection: $isCompact, items: [(title: "Bubbles", tag: false), (title: "Compact", tag: true)]))
             ListRow(label: .default(title: "Text size", icon: \.textFormatting),
                     kind: .picker(selection: textSizeBinding, items: CompoundTextScale.percentages.map { (title: "\($0)%", tag: $0) }))
-        } header: {
-            Text("Appearance")
-                .compoundListSectionHeader()
         }
     }
 

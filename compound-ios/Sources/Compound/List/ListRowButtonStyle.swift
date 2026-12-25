@@ -25,10 +25,12 @@ public struct ListRowButtonStyle: PrimitiveButtonStyle {
     
     /// Inner style used to set the pressed background colour.
     struct Style: ButtonStyle {
+        @Environment(\.compoundListIsFlat) private var compoundListIsFlat
+        
         func makeBody(configuration: Configuration) -> some View {
             configuration.label
                 .contentShape(Rectangle())
-                .background(configuration.isPressed ? Color.compound.bgSubtlePrimary : .compound.bgCanvasDefaultLevel1)
+                .background(configuration.isPressed ? Color.compound.bgSubtlePrimary : compoundListIsFlat ? .compound.bgSubtleSecondary : .compound.bgCanvasDefaultLevel1)
         }
     }
 }

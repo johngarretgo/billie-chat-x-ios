@@ -613,6 +613,9 @@ struct NavigationSidebarDivider: View {
         return fullScreenCoverModule?.coordinator
     }
     
+    /// Billie Chat X for Mac: set when the stack shows the settings window's pages, whose × calls it.
+    @ObservationIgnored var billieClosePane: (() -> Void)?
+    
     fileprivate var stackModules = [NavigationModule]() {
         didSet {
             billieDismissKeyboard()
@@ -675,7 +678,8 @@ struct NavigationSidebarDivider: View {
     ///   - dismissalCallback: called when the coordinator has been popped, programatically or otherwise
     func push(_ coordinator: any CoordinatorProtocol, animated: Bool = true, dismissalCallback: (() -> Void)? = nil) {
         var transaction = Transaction()
-        transaction.disablesAnimations = !animated
+        // The settings window swaps sections in place.
+        transaction.disablesAnimations = !animated || (billieClosePane != nil && stackModules.isEmpty)
         
         withTransaction(transaction) {
             stackModules.append(NavigationModule(coordinator, dismissalCallback: dismissalCallback))
@@ -829,12 +833,15 @@ private struct NavigationStackCoordinatorView: View {
             navigationStackCoordinator.rootModule?.coordinator?.toPresentable()
                 .id(navigationStackCoordinator.rootModule?.id) // Is a nil ID ok?
                 .toolbar(removing: .sidebarToggle)
+                .modifier(BillieSettingsPane(close: navigationStackCoordinator.billieClosePane, isFirstPage: true))
                 .navigationDestination(for: NavigationModule.self) { module in
                     module.coordinator?.toPresentable()
                         .id(module.id)
                         // Billie Chat X: the system's sidebar button never shows; BillieSidebarToggleButton
                         // shows in the split view's detail column only.
                         .toolbar(removing: .sidebarToggle)
+                        .modifier(BillieSettingsPane(close: navigationStackCoordinator.billieClosePane,
+                                                     isFirstPage: navigationStackCoordinator.stackModules.first == module))
                 }
         }
         .sheet(item: $navigationStackCoordinator.sheetModule) { module in
