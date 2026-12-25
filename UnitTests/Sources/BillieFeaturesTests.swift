@@ -316,3 +316,17 @@ struct BillieFeaturesTests {
         #expect(requested.last == uploaded.url)
     }
 }
+
+struct BillieExtensionAppTests {
+    @Test
+    func extensionsFindTheirAppOnPhonesAndMacs() {
+        let phone = URL(filePath: "/private/var/containers/Bundle/ElementX.app/PlugIns/NSE.appex", directoryHint: .isDirectory)
+        #expect(Bundle.appURL(containing: phone)?.lastPathComponent == "ElementX.app")
+        
+        let mac = URL(filePath: "/Applications/Billie Chat X.app/Contents/PlugIns/NSE.appex", directoryHint: .isDirectory)
+        #expect(Bundle.appURL(containing: mac)?.path(percentEncoded: false).contains("Contents") == false)
+        #expect(Bundle.appURL(containing: mac)?.lastPathComponent == "Billie Chat X.app")
+        
+        #expect(Bundle.appURL(containing: URL(filePath: "/Applications/Billie Chat X.app", directoryHint: .isDirectory)) == nil)
+    }
+}

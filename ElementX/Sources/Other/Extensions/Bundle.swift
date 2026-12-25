@@ -12,15 +12,25 @@ import Synchronization
 public nonisolated extension Bundle {
     /// The top-level bundle that contains the entire app.
     static var app: Bundle {
-        var bundle = Bundle.main
-        if bundle.bundleURL.pathExtension == "appex" {
-            // Peel off two directory levels - MY_APP.app/PlugIns/MY_APP_EXTENSION.appex
-            let url = bundle.bundleURL.deletingLastPathComponent().deletingLastPathComponent()
-            if let otherBundle = Bundle(url: url) {
-                bundle = otherBundle
-            }
+        guard let url = appURL(containing: Bundle.main.bundleURL), let bundle = Bundle(url: url) else {
+            return .main
         }
         return bundle
+    }
+    
+    /// The app an extension is in, or nil when the URL isn't an extension's.
+    ///
+    /// Goes up to the `.app` itself, as the extension is deeper on a Mac:
+    /// `MY_APP.app/Contents/PlugIns/MY_APP_EXTENSION.appex` rather than `MY_APP.app/PlugIns/MY_APP_EXTENSION.appex`.
+    static func appURL(containing extensionURL: URL) -> URL? {
+        guard extensionURL.pathExtension == "appex" else { return nil }
+        
+        var url = extensionURL
+        while url.pathComponents.count > 1 {
+            url = url.deletingLastPathComponent()
+            if url.pathExtension == "app" { return url }
+        }
+        return nil
     }
     
     // MARK: - Localisation
