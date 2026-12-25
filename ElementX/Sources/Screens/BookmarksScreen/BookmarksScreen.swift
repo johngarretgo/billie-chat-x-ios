@@ -9,7 +9,6 @@ import SwiftUI
 
 /// Billie Chat X: the saved messages, shared with Billie Chat. Tapping one opens it in its chat.
 struct BookmarksScreen: View {
-    @Environment(\.openURL) private var openURL
     @Environment(\.dismiss) private var dismiss
     
     private let store = BookmarkStore.shared
@@ -117,10 +116,8 @@ struct BookmarksScreen: View {
     }
     
     private func open(_ bookmark: BookmarkStore.Bookmark) {
-        let roomID = bookmark.room_id.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? bookmark.room_id
-        let eventID = bookmark.event_id.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? bookmark.event_id
-        guard let url = URL(string: "https://matrix.to/#/\(roomID)/\(eventID)") else { return }
         dismiss()
-        openURL(url)
+        // As a link it would open on top of the open chat, and do nothing without one (from the lobby).
+        BillieRouter.open(.event(eventID: bookmark.event_id, roomID: bookmark.room_id, via: []))
     }
 }
