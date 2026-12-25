@@ -258,4 +258,38 @@ struct BillieFeaturesTests {
         #expect(BillieWebRTCSession.candidateKind("a=candidate:2 1 udp 1686052607 1.2.3.4 51000 typ srflx raddr 0.0.0.0 rport 0") == "srflx")
         #expect(BillieWebRTCSession.candidateKind("nonsense") == "unknown")
     }
+    
+    /// A sent picture gets a new address once it's uploaded: the message must load it from there.
+    @Test
+    @MainActor
+    func sentPictureLoadsFromItsUploadedAddress() async throws {
+        let local = try MediaSourceProxy(url: #require(URL(string: "mxc://send-queue.localhost/1")), mimeType: "image/png")
+        let uploaded = try MediaSourceProxy(url: #require(URL(string: "mxc://matrix.billease.ph/1")), mimeType: "image/png")
+        let mediaProvider = MediaProviderMock(.init())
+        mediaProvider.imageFromSourceSizeClosure = { _, _ in nil }
+        var requested = [URL]()
+        mediaProvider.loadImageRetryingOnReconnectionSizeClosure = { source, _ in
+            requested.append(source.url)
+            let isUploaded = source.url == uploaded.url
+            return Task {
+                guard isUploaded else { throw MediaProviderError.failedRetrievingImage }
+                return UIImage()
+            }
+        }
+        
+        func view(_ source: MediaSourceProxy) -> some View {
+            LoadableImage(mediaSource: source, mediaType: .timelineItem(uniqueID: .init("same")), mediaProvider: mediaProvider) { Color.gray }
+                .frame(width: 100, height: 100)
+        }
+        let controller = UIHostingController(rootView: view(local))
+        let window = UIWindow(frame: .init(x: 0, y: 0, width: 200, height: 200))
+        window.rootViewController = controller
+        window.isHidden = false
+        try await Task.sleep(for: .seconds(1))
+        #expect(requested.last == local.url)
+        
+        controller.rootView = view(uploaded)
+        try await Task.sleep(for: .seconds(1))
+        #expect(requested.last == uploaded.url)
+    }
 }

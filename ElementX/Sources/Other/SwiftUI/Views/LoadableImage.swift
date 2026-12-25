@@ -105,6 +105,7 @@ private struct LoadableImageContent<TransformerView: View, PlaceholderView: View
     private let mediaSource: MediaSourceProxy
     private let mediaType: LoadableImageMediaType
     private let blurhash: String?
+    private let size: CGSize?
     private let transformer: (AnyView) -> TransformerView
     private let placeholder: () -> PlaceholderView
     
@@ -123,6 +124,7 @@ private struct LoadableImageContent<TransformerView: View, PlaceholderView: View
         self.mediaSource = mediaSource
         self.mediaType = mediaType
         self.blurhash = blurhash
+        self.size = size
         self.transformer = transformer
         self.placeholder = placeholder
         _contentLoader = StateObject(wrappedValue: ContentLoader(mediaSource: mediaSource, size: size, mediaProvider: mediaProvider))
@@ -158,6 +160,8 @@ private struct LoadableImageContent<TransformerView: View, PlaceholderView: View
                 return
             }
             
+            // A sent picture's address changes once it's uploaded, while the view (and its loader) stays.
+            contentLoader.update(mediaSource: mediaSource, size: size)
             await contentLoader.load()
         }
         .onDisappear {
@@ -273,8 +277,8 @@ private class ContentLoader: ObservableObject {
     }
     
     private let mediaProvider: MediaProviderProtocol?
-    private let mediaSource: MediaSourceProxy
-    private let size: CGSize?
+    private var mediaSource: MediaSourceProxy
+    private var size: CGSize?
     private var imageLoadingCancellable: AnyCancellable?
     
     @Published private var cachedContent: Content?
@@ -300,6 +304,15 @@ private class ContentLoader: ObservableObject {
         self.mediaSource = mediaSource
         self.size = size
         self.mediaProvider = mediaProvider
+    }
+    
+    /// Billie: follows the media to its new address. A picture being sent starts out with a local address that
+    /// stops working once it's uploaded, so loading it again from there left the message blurred.
+    func update(mediaSource: MediaSourceProxy, size: CGSize?) {
+        guard cachedContent == nil, mediaSource.url != self.mediaSource.url else { return }
+        imageLoadingCancellable?.cancel()
+        self.mediaSource = mediaSource
+        self.size = size
     }
     
     func load() async {
