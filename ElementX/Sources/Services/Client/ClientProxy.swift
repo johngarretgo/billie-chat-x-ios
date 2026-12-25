@@ -1042,7 +1042,12 @@ class ClientProxy: ClientProxyProtocol {
     
     func configurePresence(_ presence: ClientProxyPresence, sendImmediately: Bool) async -> Result<Void, ClientProxyError> {
         do {
-            try await client.setPresence(presence: presence.rustValue, immediate: sendImmediately)
+            // Billie Chat X: the SDK's direct update has no status message, which clears it on the server, so
+            // `BillieStatusMessage` sends that one.
+            try await client.setPresence(presence: presence.rustValue, immediate: false)
+            if sendImmediately {
+                await BillieStatusMessage.shared.send(presence)
+            }
             return .success(())
         } catch {
             MXLog.error("Failed setting presence with error: \(error)")

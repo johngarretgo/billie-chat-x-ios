@@ -83,7 +83,8 @@ final class PresenceService {
     }
     
     private func observeBilliePresence() {
-        notificationCenter.publisher(for: .billiePresenceChanged)
+        userSettings.app.billiePresencePublisher
+            .removeDuplicates()
             .sink { [weak self] _ in self?.reportCurrentState() }
             .store(in: &cancellables)
     }

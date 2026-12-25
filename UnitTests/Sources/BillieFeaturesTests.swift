@@ -316,3 +316,57 @@ struct BillieFeaturesTests {
         #expect(requested.last == uploaded.url)
     }
 }
+
+@MainActor
+struct BillieStatusMessageTests {
+    /// A stand-in for the server's presence endpoint.
+    private final class Server {
+        var message: String?
+        var isReachable = true
+        var sent = [[String: String]]()
+        
+        func handle(_ method: String, _ body: [String: Any]?) -> (status: Int, json: [String: Any]?)? {
+            guard isReachable else { return nil }
+            if method == "GET" { return (200, message.map { ["presence": "online", "status_msg": $0] } ?? ["presence": "online"]) }
+            let body = body as? [String: String] ?? [:]
+            sent.append(body)
+            message = body["status_msg"].flatMap { $0.isEmpty ? nil : $0 }
+            return (200, [:])
+        }
+    }
+    
+    private let server = Server()
+    
+    private func makeStatus() -> BillieStatusMessage {
+        BillieStatusMessage(ownUserID: { "@a:x.com" }) { [server] method, _, body in server.handle(method, body) }
+    }
+    
+    @Test
+    func presenceKeepsTheMessageWrittenHere() async {
+        let status = makeStatus()
+        #expect(await status.save("  In a meeting "))
+        await status.send(.unavailable)
+        #expect(server.message == "In a meeting")
+        #expect(server.sent.last == ["presence": "unavailable", "status_msg": "In a meeting"])
+        #expect(await status.save(""))
+        #expect(server.message == nil && status.text.isEmpty)
+    }
+    
+    @Test
+    func presenceLeavesAMessageFromAnotherAppAlone() async {
+        server.message = "Written in Billie Chat"
+        let status = makeStatus()
+        await status.send(.online)
+        #expect(server.sent.isEmpty)
+        #expect(status.text == "Written in Billie Chat")
+    }
+    
+    @Test
+    func presenceIsNotSentWhenTheMessageIsUnknown() async {
+        let status = makeStatus()
+        server.isReachable = false
+        await status.send(.online)
+        #expect(await status.save("Hi") == false)
+        #expect(status.text.isEmpty)
+    }
+}

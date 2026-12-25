@@ -46,6 +46,9 @@ class TimelineViewModel: TimelineViewModelType, TimelineViewModelProtocol {
     
     private var currentUserProxy: RoomMemberProxyProtocol?
     
+    /// Billie Chat X: when a message was last jumped to, to jump again should the timeline lose it while loading.
+    private var billieJump: (eventID: String, date: Date)?
+    
     private var paginateBackwardsTask: Task<Void, Never>?
     private var paginateForwardsTask: Task<Void, Never>?
     @CancellableTask private var particleEffectTask: Task<Void, Never>?
@@ -119,7 +122,8 @@ class TimelineViewModel: TimelineViewModelType, TimelineViewModelProtocol {
         let roomInfo = roomProxy.infoPublisher.value
         state.billieUnreadAtOpen = Int(max(roomInfo.unreadMessagesCount, roomInfo.unreadNotificationsCount))
         
-        if focussedEventID != nil {
+        if let focussedEventID {
+            billieJump = (focussedEventID, .now)
             // The timeline controller will start loading a detached timeline.
             showFocusLoadingIndicator()
         }
@@ -291,6 +295,7 @@ class TimelineViewModel: TimelineViewModelType, TimelineViewModelProtocol {
     }
     
     func focusOnEvent(eventID: String) async {
+        billieJump = (eventID, .now)
         if state.timelineState.hasLoadedItem(with: eventID) {
             state.timelineState.focussedEvent = .init(eventID: eventID, appearance: .animated)
             return
@@ -312,6 +317,22 @@ class TimelineViewModel: TimelineViewModelType, TimelineViewModelProtocol {
             } else {
                 displayErrorToast(L10n.commonFailed)
             }
+        }
+    }
+    
+    /// Billie Chat X: right after a jump the live timeline may not have the message: its first sync can reset the loaded
+    /// history, and it's also what shows when the message couldn't be loaded. Either way some other message is on screen,
+    /// so load the timeline around the right one, once.
+    private func billieJumpAgainIfNeeded() {
+        guard let jump = billieJump, state.timelineState.isLive,
+              state.timelineState.focussedEvent?.eventID == jump.eventID,
+              !state.timelineState.hasLoadedItem(with: jump.eventID) else { return }
+        billieJump = nil
+        guard jump.date.timeIntervalSinceNow > -15 else { return }
+        MXLog.info("The timeline doesn't have the message jumped to, loading it again: \(jump.eventID)")
+        Task {
+            await focusOnEvent(eventID: jump.eventID)
+            billieJump = nil
         }
     }
     
@@ -483,6 +504,7 @@ class TimelineViewModel: TimelineViewModelType, TimelineViewModelProtocol {
                 switch callback {
                 case .updatedTimelineItems(let updatedItems, let isSwitchingTimelines):
                     buildTimelineViews(timelineItems: updatedItems, isSwitchingTimelines: isSwitchingTimelines)
+                    billieJumpAgainIfNeeded()
                     reconcileSelection(with: updatedItems, isSwitchingTimelines: isSwitchingTimelines)
                     prepareIncomingReactionEffects(in: updatedItems)
                     
