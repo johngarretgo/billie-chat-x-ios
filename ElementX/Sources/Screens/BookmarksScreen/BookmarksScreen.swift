@@ -65,6 +65,7 @@ struct BookmarksScreen: View {
             List {
                 ForEach(store.bookmarks) { bookmark in
                     Button { open(bookmark) } label: { row(bookmark) }
+                        .task(id: bookmark.id) { await decryptPreview(bookmark) }
                         .swipeActions {
                             Button(role: .destructive) {
                                 Task { _ = await store.remove(roomID: bookmark.room_id, eventID: bookmark.event_id) }
@@ -75,7 +76,6 @@ struct BookmarksScreen: View {
                 }
             }
             .listStyle(.plain)
-            .task(id: store.bookmarks.map(\.id)) { await decryptPreviews() }
         }
     }
     
@@ -106,16 +106,13 @@ struct BookmarksScreen: View {
         .padding(.vertical, 4)
     }
     
-    private func decryptPreviews() async {
-        for bookmark in store.bookmarks where bookmark.body_preview == nil && decryptedBodies[bookmark.id] == nil {
-            guard !Task.isCancelled else { return }
-            if let roomProxy = await BillieAccount.shared.room(bookmark.room_id),
-               case let .success(event) = await roomProxy.loadOrFetchEventDetails(for: bookmark.event_id),
-               let body = BillieMentions.body(of: event) {
-                decryptedBodies[bookmark.id] = body
-            } else {
-                undecryptable.insert(bookmark.id)
-            }
+    private func decryptPreview(_ bookmark: BookmarkStore.Bookmark) async {
+        guard bookmark.body_preview == nil, decryptedBodies[bookmark.id] == nil else { return }
+        undecryptable.remove(bookmark.id)
+        if let body = await BillieMentions.decryptedBody(roomID: bookmark.room_id, eventID: bookmark.event_id) {
+            decryptedBodies[bookmark.id] = body
+        } else if !Task.isCancelled {
+            undecryptable.insert(bookmark.id)
         }
     }
     
