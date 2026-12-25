@@ -116,6 +116,11 @@ class TimelineTableViewController: UIViewController {
     /// Whether the table view is about to load items from a new timeline or not.
     var isSwitchingTimelines = false
     
+    /// Billie Chat X: the message just jumped to, kept in place for a moment. The heights of the rows between it and the
+    /// newest message are guesses, so any layout after the jump (the chat sliding in, a resize, pictures loading) moved the
+    /// list to some other message.
+    private var billieHeldEvent: (id: String, until: Date)?
+    
     /// The focussed event if navigating to an event permalink within the room.
     var focussedEvent: TimelineState.FocussedEvent? {
         didSet {
@@ -285,6 +290,44 @@ class TimelineTableViewController: UIViewController {
         tableView.frame = CGRect(origin: .zero, size: view.frame.size)
     }
     
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        billieRestoreHeldEvent()
+    }
+    
+    // MARK: - Keeping the message jumped to in place
+    
+    private func billieHoldEvent(_ eventID: String, after delay: TimeInterval) {
+        billieHeldEvent = nil
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
+            guard let self, focussedEvent?.eventID == eventID, !scrollViewIsScrolling else { return }
+            billieHeldEvent = (eventID, .now + 2)
+            billieKeepHeldEvent()
+        }
+    }
+    
+    /// Not every change of the rows' heights lays out this view, so also looks regularly.
+    private func billieKeepHeldEvent() {
+        guard billieHeldEvent != nil else { return }
+        billieRestoreHeldEvent()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [weak self] in self?.billieKeepHeldEvent() }
+    }
+    
+    private func billieRestoreHeldEvent() {
+        guard let held = billieHeldEvent else { return }
+        guard held.until > .now, !tableView.isTracking, !tableView.isDragging, !tableView.isDecelerating else {
+            billieHeldEvent = nil
+            return
+        }
+        guard let id = timelineItemsDictionary.first(where: { $0.value.identifier.eventID == held.id })?.key,
+              let indexPath = dataSource?.indexPath(for: id) else { return }
+        // Where scrolling to the row puts it: at the edge, or as near as the ends of the list allow.
+        let top = tableView.rectForRow(at: indexPath).minY - tableView.adjustedContentInset.top
+        let last = tableView.contentSize.height + tableView.adjustedContentInset.bottom - tableView.bounds.height
+        guard abs(tableView.contentOffset.y - max(min(top, last), -tableView.adjustedContentInset.top)) > 2 else { return }
+        tableView.scrollToRow(at: indexPath, at: .top, animated: false)
+    }
+    
     /// Configures a diffable data source for the timeline's table view.
     private func configureDataSource() {
         dataSource = .init(tableView: tableView) { [weak self] tableView, indexPath, id in
@@ -409,12 +452,14 @@ class TimelineTableViewController: UIViewController {
         guard !timelineItemsIDs.isEmpty else {
             return
         }
+        billieHeldEvent = nil
         tableView.scrollToRow(at: IndexPath(item: 0, section: 0), at: .top, animated: animated)
         scrollDirectionPublisher.send(.bottom)
     }
     
     /// Scrolls to the oldest item in the timeline.
     private func scrollToOldestItem(animated: Bool) {
+        billieHeldEvent = nil
         // The data source can lag behind timelineItemsIDs, so scroll against the table's actual
         // contents to avoid targeting a section or row that doesn't exist yet.
         guard tableView.numberOfSections > 1,
@@ -431,6 +476,7 @@ class TimelineTableViewController: UIViewController {
     private func scrollToItem(uniqueID: TimelineItemIdentifier.UniqueID, animated: Bool) {
         DispatchQueue.main.async { [weak self] in
             guard let self, let indexPath = dataSource?.indexPath(for: uniqueID) else { return }
+            billieHeldEvent = nil
             tableView.scrollToRow(at: indexPath, at: .middle, animated: animated)
         }
     }
@@ -446,6 +492,7 @@ class TimelineTableViewController: UIViewController {
                 // in full long messages and images
                 tableView.scrollToRow(at: indexPath, at: .top, animated: animated)
                 coordinator.send(viewAction: .scrolledToFocussedItem)
+                billieHoldEvent(eventID, after: animated ? 0.6 : 0)
                 // Ensure VoiceOver focus happens after the scroll animation (if any)
                 DispatchQueue.main.asyncAfter(deadline: .now() + (animated ? 0.5 : 0.0)) {
                     if let cell = self.tableView.cellForRow(at: indexPath) {
@@ -579,6 +626,7 @@ extension TimelineTableViewController: UITableViewDelegate {
     }
     
     func scrollViewWillBeginDragging(_ scrollView: UIScrollView) {
+        billieHeldEvent = nil
         isDraggingScrollView = true
         scrollViewIsScrolling = true
     }
@@ -636,6 +684,7 @@ extension TimelineTableViewController {
     /// Scrolls to the first (oldest) item on the same calendar day as the current floating date.
     private func scrollToFirstItemForCurrentDate() {
         guard let floatingDate else { return }
+        billieHeldEvent = nil
         // timelineItemsDictionary is ordered oldest-first; the first match is the earliest item for that day.
         for uniqueID in timelineItemsDictionary.keys {
             if let timestamp = timelineItemsDictionary[uniqueID]?.timestamp,

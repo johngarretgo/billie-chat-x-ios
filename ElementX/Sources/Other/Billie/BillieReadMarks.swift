@@ -60,9 +60,12 @@ nonisolated enum BillieReadMarks {
                            notifications: min(mark.stuck.notifications, counted.notifications))
         let newMark = Mark(date: mark.date, stuck: stuck)
         if let lastMessageDate, lastMessageDate <= mark.date { return (Counts(), newMark) }
+        // While the app starts, a chat can come without its last message and with counts still at zero. That says nothing
+        // about the mark, so it stays: dropping it made the chat unread again after every restart.
         let visible = Counts(messages: counted.messages - stuck.messages,
                              mentions: counted.mentions - stuck.mentions,
                              notifications: counted.notifications - stuck.notifications)
+        guard lastMessageDate != nil else { return (visible, mark) }
         return (visible, stuck == Counts() ? nil : newMark)
     }
     
