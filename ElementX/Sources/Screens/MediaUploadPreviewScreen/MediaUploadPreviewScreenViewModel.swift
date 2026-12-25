@@ -56,11 +56,16 @@ class MediaUploadPreviewScreenViewModel: MediaUploadPreviewScreenViewModelType, 
                                                                        shouldShowCaptionWarning: shouldShowCaptionWarning,
                                                                        drawableMediaIndices: drawableMediaIndices,
                                                                        bindings: .init(caption: caption ?? NSAttributedString())))
+        
+        if let caption, let firstURL = mediaURLs.first {
+            state.bindings.billieCaptions[firstURL] = caption
+        }
     }
     
     override func process(viewAction: MediaUploadPreviewScreenViewAction) {
         // Get the current caption before all the processing starts.
         let caption = state.bindings.caption.nonBlankString
+        let fileCaptions = mediaURLs.map { state.bindings.billieCaptions[$0]?.nonBlankString }
         
         switch viewAction {
         case .send:
@@ -75,7 +80,7 @@ class MediaUploadPreviewScreenViewModel: MediaUploadPreviewScreenViewModelType, 
                 guard !processingTask.isCancelled else { return }
                 switch result {
                 case .success(let mediaInfos):
-                    let sentRoomCount = await sendMedia(mediaInfos, caption: caption)
+                    let sentRoomCount = await ProcessInfo.processInfo.isRunningOnMac ? billieSendMedia(mediaInfos, captions: fileCaptions) : sendMedia(mediaInfos, caption: caption)
                     actionsSubject.send(.dismiss(sentRoomCount: sentRoomCount))
                 case .failure(.maxUploadSizeUnknown):
                     showAlert(.maxUploadSizeUnknown)
@@ -106,6 +111,27 @@ class MediaUploadPreviewScreenViewModel: MediaUploadPreviewScreenViewModelType, 
             state.shouldDisableInteraction = false
             guard didDraw, mediaURLs.indices.contains(index) else { return }
             reloadEditedMedia()
+        case .billieAddFiles(let urls):
+            billieSetMediaURLs(mediaURLs + urls)
+        case .billieAddProviders(let providers):
+            guard !state.shouldDisableInteraction else { return }
+            // Send stays off until the new files are in.
+            state.shouldDisableInteraction = true
+            Task {
+                var urls = [URL]()
+                for provider in providers {
+                    if let url = await provider.storeData() {
+                        urls.append(url)
+                    } else {
+                        showError(label: L10n.screenRoomErrorFailedProcessingMedia)
+                    }
+                }
+                state.shouldDisableInteraction = false
+                billieSetMediaURLs(mediaURLs + urls)
+            }
+        case .billieRemoveFile(let url):
+            state.bindings.billieCaptions[url] = nil
+            billieSetMediaURLs(mediaURLs.filter { $0 != url })
         }
     }
     
@@ -114,6 +140,44 @@ class MediaUploadPreviewScreenViewModel: MediaUploadPreviewScreenViewModelType, 
     }
     
     // MARK: - Private
+    
+    /// Billie Chat X for Mac: changes which files are about to be sent and prepares them again.
+    private func billieSetMediaURLs(_ urls: [URL]) {
+        guard urls != mediaURLs else { return }
+        guard !urls.isEmpty else {
+            actionsSubject.send(.dismiss(sentRoomCount: nil))
+            return
+        }
+        mediaURLs = urls
+        state.mediaURLs = urls
+        processingTask.cancel()
+        processingTask = Self.processMedia(at: urls, preprocessor: mediaUploadingPreprocessor, clientProxy: clientProxy)
+    }
+    
+    /// Billie Chat X for Mac: like Billie Chat, every file is its own message with its own caption.
+    /// - Returns: How many senders sent at least one of the files.
+    private func billieSendMedia(_ mediaInfos: [MediaInfo], captions: [String?]) async -> Int {
+        var sentRoomCount = 0
+        var failedCount = 0
+        for mediaSender in mediaSenders {
+            var sentCount = 0
+            for (mediaInfo, caption) in zip(mediaInfos, captions) {
+                if case .success = await mediaSender.sendMedia([mediaInfo], caption: caption, galleryEnabled: false) {
+                    sentCount += 1
+                } else {
+                    failedCount += 1
+                }
+            }
+            if sentCount > 0 {
+                sentRoomCount += 1
+            }
+        }
+        if failedCount > 0 {
+            MXLog.error("Failed sending \(failedCount) files.")
+            showError(label: L10n.screenMediaUploadPreviewErrorFailedSending)
+        }
+        return sentRoomCount
+    }
     
     /// Reloads the preview and prepares the media again after a picture was changed on disk.
     private func reloadEditedMedia() {

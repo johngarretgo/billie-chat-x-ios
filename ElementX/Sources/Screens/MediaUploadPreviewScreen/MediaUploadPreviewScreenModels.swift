@@ -15,7 +15,7 @@ enum MediaUploadPreviewScreenViewModelAction {
 }
 
 struct MediaUploadPreviewScreenViewState: BindableState {
-    let mediaURLs: [URL]
+    var mediaURLs: [URL]
     let title: String?
     let shouldShowCaptionWarning: Bool
     /// The indices of the pictures that can be drawn on. Empty when drawing is disabled.
@@ -29,6 +29,8 @@ struct MediaUploadPreviewScreenViewState: BindableState {
 
 struct MediaUploadPreviewScreenBindings: BindableState {
     var caption: NSAttributedString
+    /// Billie Chat X for Mac: each file's own caption.
+    var billieCaptions = [URL: NSAttributedString]()
     var presendCallback: (() -> Void)?
     var selectedRange = NSRange(location: 0, length: 0)
     
@@ -57,4 +59,8 @@ enum MediaUploadPreviewScreenViewAction {
     case editedMedia(image: UIImage, index: Int)
     case savingDrawing
     case savedDrawing(index: Int, didDraw: Bool)
+    /// Billie Chat X for Mac: more files, picked, or pasted/dropped onto the window.
+    case billieAddFiles([URL])
+    case billieAddProviders([NSItemProvider])
+    case billieRemoveFile(URL)
 }

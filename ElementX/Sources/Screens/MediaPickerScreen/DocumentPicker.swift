@@ -82,7 +82,7 @@ struct DocumentPicker: UIViewControllerRepresentable {
             for url in urls.prefix(10) {
                 do {
                     _ = url.startAccessingSecurityScopedResource()
-                    let newURL = try FileManager.default.copyFileToTemporaryDirectory(file: url)
+                    let newURL = try FileManager.default.billieMoveToUniqueFolder(FileManager.default.copyFileToTemporaryDirectory(file: url))
                     url.stopAccessingSecurityScopedResource()
                     selectedURLs.append(newURL)
                 } catch {

@@ -148,9 +148,10 @@ extension NSItemProvider {
                                               withinAppGroupContainer: Bool,
                                               providerDescription: String) async -> URL? {
         do {
-            return try FileManager.default.writeDataToTemporaryDirectory(data: data,
-                                                                         fileName: filename.replacing("/", with: "-"),
-                                                                         withinAppGroupContainer: withinAppGroupContainer)
+            let url = try FileManager.default.writeDataToTemporaryDirectory(data: data,
+                                                                            fileName: filename.replacing("/", with: "-"),
+                                                                            withinAppGroupContainer: withinAppGroupContainer)
+            return withinAppGroupContainer ? url : try FileManager.default.billieMoveToUniqueFolder(url)
         } catch {
             MXLog.error("Failed storing NSItemProvider data \(providerDescription) with error: \(error)")
             return nil

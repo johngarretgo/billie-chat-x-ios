@@ -23,7 +23,9 @@ struct MediaUploadPreviewScreen: View {
     @FocusState private var isComposerFocussed
     
     private var title: String {
-        ProcessInfo.processInfo.isRunningOnMac ? context.viewState.title ?? "" : ""
+        guard ProcessInfo.processInfo.isRunningOnMac else { return "" }
+        let urls = context.viewState.mediaURLs
+        return urls.count == 1 ? urls[0].lastPathComponent : "\(urls.count) files"
     }
     
     /// Matches the dark chrome of the QLPreviewController. Scoped to the sheet rather than
@@ -35,7 +37,7 @@ struct MediaUploadPreviewScreen: View {
     var body: some View {
         ElementNavigationStack {
             mainContent
-                .id(context.viewState.mediaURLs)
+                .id(ProcessInfo.processInfo.isRunningOnMac ? [] : context.viewState.mediaURLs)
                 .ignoresSafeArea(edges: [.horizontal])
                 .overlay(alignment: .top) { galleryBadge }
                 .safeAreaInset(edge: .bottom, spacing: 0) {
@@ -92,7 +94,7 @@ struct MediaUploadPreviewScreen: View {
     
     @ViewBuilder
     private var galleryBadge: some View {
-        if context.viewState.mediaURLs.count > 1 {
+        if context.viewState.mediaURLs.count > 1, !ProcessInfo.processInfo.isRunningOnMac {
             Text(L10n.screenMediaUploadPreviewItemCount(currentIndex + 1, context.viewState.mediaURLs.count))
                 .font(.compound.bodySMSemibold)
                 .foregroundStyle(.compound.textPrimary)
@@ -106,10 +108,7 @@ struct MediaUploadPreviewScreen: View {
     @ViewBuilder
     private var mainContent: some View {
         if ProcessInfo.processInfo.isRunningOnMac {
-            Text(title)
-                .font(.compound.headingMD)
-                .foregroundColor(.compound.textSecondary)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            BillieMacUploadPreview(context: context)
         } else {
             PreviewView(mediaURLs: context.viewState.mediaURLs,
                         title: context.viewState.title,
@@ -118,7 +117,20 @@ struct MediaUploadPreviewScreen: View {
         }
     }
     
+    @ViewBuilder
     private var composer: some View {
+        if ProcessInfo.processInfo.isRunningOnMac {
+            BillieMacUploadBar(context: context) {
+                if context.viewState.shouldShowCaptionWarning {
+                    captionWarningButton
+                }
+            }
+        } else {
+            phoneComposer
+        }
+    }
+    
+    private var phoneComposer: some View {
         HStack(spacing: 12) {
             HStack(spacing: 6) {
                 MessageComposerTextField(placeholder: L10n.richTextEditorComposerCaptionPlaceholder,
@@ -194,7 +206,7 @@ struct MediaUploadPreviewScreen: View {
             .accessibilityIdentifier(A11yIdentifiers.mediaUploadPreviewScreen.cancel)
         }
         
-        if isCurrentMediaImage {
+        if isCurrentMediaImage, !ProcessInfo.processInfo.isRunningOnMac || context.viewState.mediaURLs.count == 1 {
             ToolbarItemGroup(placement: .primaryAction) {
                 Button { context.presentedEditor = .crop(index: currentIndex) } label: {
                     CompoundIcon(\.crop)

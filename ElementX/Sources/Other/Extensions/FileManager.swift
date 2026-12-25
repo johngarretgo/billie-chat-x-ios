@@ -37,6 +37,15 @@ nonisolated extension FileManager {
         return newURL
     }
     
+    /// Billie: moves a temporary file into a folder of its own, so that another file with the same name can't replace it.
+    func billieMoveToUniqueFolder(_ url: URL) throws -> URL {
+        let folder = URL.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
+        try createDirectory(at: folder, withIntermediateDirectories: true)
+        let newURL = folder.appending(path: url.lastPathComponent)
+        try moveItem(at: url, to: newURL)
+        return newURL
+    }
+    
     @discardableResult
     func writeDataToTemporaryDirectory(data: Data, fileName: String, withinAppGroupContainer: Bool = false) throws -> URL {
         let baseURL: URL = withinAppGroupContainer ? .appGroupTemporaryDirectory : .temporaryDirectory

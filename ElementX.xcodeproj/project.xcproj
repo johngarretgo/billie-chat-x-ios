@@ -2970,6 +2970,7 @@
                     { "path": "BillieMacSettings.swift", "target-membership": [ "ElementX/compile-sources" ] },
                     { "path": "BillieMacShortcuts.swift", "target-membership": [ "ElementX/compile-sources" ] },
                     { "path": "BillieMacUpdate.swift", "target-membership": [ "ElementX/compile-sources" ] },
+                    { "path": "BillieMacUploadPreview.swift", "target-membership": [ "ElementX/compile-sources" ] },
                     { "path": "BillieMediaCaptionLayout.swift", "target-membership": [ "ElementX/compile-sources" ] },
                     { "path": "BillieMessageActions.swift", "target-membership": [ "ElementX/compile-sources" ] },
                     { "path": "BillieMessageHoverToolbar.swift", "target-membership": [ "ElementX/compile-sources" ] },
