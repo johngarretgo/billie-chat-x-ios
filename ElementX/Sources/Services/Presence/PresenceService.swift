@@ -32,6 +32,7 @@ final class PresenceService {
         
         observeApplicationState()
         observeSharePresence()
+        observeBilliePresence()
         reportCurrentState()
     }
     
@@ -43,11 +44,16 @@ final class PresenceService {
     private var desiredPresence: ClientProxyPresence {
         switch (isForegroundActive, userSettings.account.sharePresence) {
         case (true, true):
-            .online
+            // Billie Chat X: the presence picked by the user.
+            switch userSettings.app.billiePresence {
+            case .online: .online
+            case .busy: .unavailable
+            case .offline: .offline
+            }
         case (true, false):
             .offline
         case (false, true):
-            .unavailable
+            userSettings.app.billiePresence == .offline ? .offline : .unavailable
         case (false, false):
             .offline
         }
@@ -73,6 +79,12 @@ final class PresenceService {
             .sink { [weak self] _ in
                 self?.reportCurrentState()
             }
+            .store(in: &cancellables)
+    }
+    
+    private func observeBilliePresence() {
+        notificationCenter.publisher(for: .billiePresenceChanged)
+            .sink { [weak self] _ in self?.reportCurrentState() }
             .store(in: &cancellables)
     }
     

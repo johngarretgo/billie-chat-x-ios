@@ -303,10 +303,6 @@ class ClientProxy: ClientProxyProtocol {
             guard case let .joined(roomProxy) = await self?.roomForIdentifier(roomID) else { return nil }
             return roomProxy
         }
-        applyBilliePresence()
-        NotificationCenter.default.publisher(for: .billiePresenceChanged)
-            .sink { [weak self] _ in self?.applyBilliePresence() }
-            .store(in: &cancellables)
     }
     
     var userID: String {
@@ -1051,18 +1047,6 @@ class ClientProxy: ClientProxyProtocol {
         } catch {
             MXLog.error("Failed setting presence with error: \(error)")
             return .failure(.sdkError(error))
-        }
-    }
-    
-    /// Sends the presence picked in Settings (Billie Chat X).
-    private func applyBilliePresence() {
-        let presence = userSettings.app.billiePresence
-        Task { [client] in
-            do {
-                try await client.setPresence(presence: presence.rustValue, immediate: true)
-            } catch {
-                MXLog.error("Failed setting presence: \(error)")
-            }
         }
     }
     

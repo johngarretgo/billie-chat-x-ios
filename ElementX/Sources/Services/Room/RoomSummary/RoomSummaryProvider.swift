@@ -106,6 +106,7 @@ class RoomSummaryProvider: RoomSummaryProviderProtocol {
         setupVisibleRangeObservers()
         
         setupNotificationSettingsSubscription()
+        setupBillieReadMarksSubscription()
     }
     
     deinit {
@@ -372,6 +373,13 @@ class RoomSummaryProvider: RoomSummaryProviderProtocol {
             nil
         }
         
+        // Billie Chat X: leaves out counts that stay stuck in the SDK after the chat was read.
+        let unread = BillieReadMarks.visibleCounts(roomID: roomInfo.id,
+                                                   counted: .init(messages: UInt(roomInfo.numUnreadMessages),
+                                                                  mentions: UInt(roomInfo.numUnreadMentions),
+                                                                  notifications: UInt(roomInfo.numUnreadNotifications)),
+                                                   lastMessageDate: lastMessageDate)
+        
         return RoomSummary(room: room,
                            id: roomInfo.id,
                            joinRequestType: joinRequestType,
@@ -385,9 +393,9 @@ class RoomSummaryProvider: RoomSummaryProviderProtocol {
                            lastMessage: attributedLastMessage,
                            lastMessageDate: lastMessageDate,
                            lastMessageState: lastMessageState,
-                           unreadMessagesCount: UInt(roomInfo.numUnreadMessages),
-                           unreadMentionsCount: UInt(roomInfo.numUnreadMentions),
-                           unreadNotificationsCount: UInt(roomInfo.numUnreadNotifications),
+                           unreadMessagesCount: unread.messages,
+                           unreadMentionsCount: unread.mentions,
+                           unreadNotificationsCount: unread.notifications,
                            notificationMode: notificationMode,
                            canonicalAlias: roomInfo.canonicalAlias,
                            alternativeAliases: .init(roomInfo.alternativeAliases),
@@ -467,6 +475,20 @@ class RoomSummaryProvider: RoomSummaryProviderProtocol {
                 case .settingsDidChange:
                     Task { await self.rebuildRoomSummaries() }
                 }
+            }
+            .store(in: &cancellables)
+    }
+    
+    /// Billie Chat X: shows a chat as read as soon as it's marked on this device; the SDK sends no update for that.
+    private func setupBillieReadMarksSubscription() {
+        NotificationCenter.default.publisher(for: BillieReadMarks.changed)
+            .compactMap { $0.userInfo?["roomID"] as? String }
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] roomID in
+                guard let self, let index = rooms.firstIndex(where: { $0.id == roomID }) else { return }
+                rooms[index].unreadMessagesCount = 0
+                rooms[index].unreadMentionsCount = 0
+                rooms[index].unreadNotificationsCount = 0
             }
             .store(in: &cancellables)
     }
