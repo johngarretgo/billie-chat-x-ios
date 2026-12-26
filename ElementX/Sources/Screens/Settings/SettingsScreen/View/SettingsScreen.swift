@@ -64,9 +64,7 @@ struct SettingsScreen: View {
                 .overlay(alignment: .top) { Color.compound.bgSubtleSecondaryLevel0.frame(height: 4) }
             }
             
-            ListRow(label: .default(title: "Presence", icon: \.userProfile),
-                    kind: .picker(selection: $context.presence,
-                                  items: BilliePresence.allCases.map { (title: $0.title, tag: $0) }))
+            BilliePresenceRow(selection: $context.presence)
         }
     }
     

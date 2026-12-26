@@ -89,6 +89,7 @@ struct AvatarSettingsButton: View {
                      mediaProvider: mediaProvider) {
             action(.showSettings)
         }
+        .billieOwnPresence(dotSize: isCompact ? 9 : 11)
     }
     
     private var sessionSwitcher: some View {

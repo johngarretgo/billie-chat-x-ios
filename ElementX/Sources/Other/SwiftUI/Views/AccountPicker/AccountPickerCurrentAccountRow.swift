@@ -41,6 +41,7 @@ extension AccountPicker {
                                     contentID: profile.id,
                                     avatarSize: .user(on: .settings),
                                     mediaProvider: mediaProvider)
+                    .billieOwnPresence(dotSize: 13)
                     .accessibilityHidden(true)
                 
                 VStack(alignment: .leading, spacing: 2) {

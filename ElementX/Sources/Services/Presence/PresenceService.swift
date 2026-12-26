@@ -95,6 +95,9 @@ final class PresenceService {
     }
     
     private func reportCurrentState() {
+        // Billie Chat X: the user's own avatar shows the picked presence, also when the app isn't in front.
+        BillieShownPresence.shared.presence = userSettings.account.sharePresence ? userSettings.app.billiePresence : .offline
+        
         let presence = desiredPresence
         guard sendTask != nil || presence != lastSentPresence,
               pendingPresence != presence else {

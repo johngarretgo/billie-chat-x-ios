@@ -89,9 +89,7 @@ class SettingsScreenViewModel: SettingsScreenViewModelType, SettingsScreenViewMo
             .store(in: &cancellables)
         
         Task {
-            if case .success(true) = await userSession.clientProxy.isUserStatusSupported() {
-                state.showUserStatusInput = true
-            }
+            // Billie Chat X: no status message, so `showUserStatusInput` stays off even when the server supports one.
             await userSession.clientProxy.loadUserProfileIfNeeded()
         }
         Task { await state.accountProfileURL = userSession.clientProxy.accountURL(action: .profile) }
