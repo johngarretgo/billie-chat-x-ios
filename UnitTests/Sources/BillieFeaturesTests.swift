@@ -5,8 +5,10 @@
 //
 
 @testable import ElementX
+import Combine
 import Compound
 import MatrixRustSDK
+import MatrixRustSDKMocks
 import SwiftUI
 import Testing
 
@@ -422,5 +424,43 @@ struct BillieMediaGateTests {
             }
         }
         #expect(await counter.value == 1)
+    }
+}
+
+@MainActor
+struct BilliePauseTests {
+    /// iOS kills the app (0xdead10cc) when a sync that restarted after the pause is still writing at suspension.
+    @Test
+    func theNetworkComingBackDoesNotRestartAPausedSync() async throws {
+        let syncService = SyncServiceSDKMock(.init())
+        let client = ClientSDKMock(.init(userID: "@alice:matrix.org"))
+        client.syncServiceReturnValue = SyncServiceBuilderSDKMock(.init(syncService: syncService))
+        let reachability = CurrentValueSubject<NetworkMonitorReachability, Never>(.reachable)
+        let networkMonitor = NetworkMonitorMock(.init(reachabilityPublisher: reachability.asCurrentValuePublisher()))
+        let clientProxy = try await ClientProxy(client: client,
+                                                networkMonitor: networkMonitor,
+                                                userSettings: .mock(),
+                                                analyticsService: AnalyticsServiceMock(.init()))
+        await clientProxy.resumeServices()
+        await clientProxy.pauseServices()
+        try await Task.sleep(for: .milliseconds(300))
+        let startsBefore = syncService.startCallsCount
+        #expect(startsBefore > 0)
+        
+        reachability.send(.unreachable)
+        try await Task.sleep(for: .milliseconds(100))
+        reachability.send(.reachable)
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(syncService.startCallsCount == startsBefore)
+        
+        await clientProxy.resumeServices()
+        #expect(syncService.startCallsCount == startsBefore + 1)
+        
+        // Still restarts by itself while the app is running.
+        reachability.send(.unreachable)
+        try await Task.sleep(for: .milliseconds(100))
+        reachability.send(.reachable)
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(syncService.startCallsCount == startsBefore + 2)
     }
 }

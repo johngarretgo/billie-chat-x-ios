@@ -419,8 +419,14 @@ class ClientProxy: ClientProxyProtocol {
         }
     }
     
+    /// Billie Chat X: set once the app pauses the services, until it resumes them. While it's set, the network coming
+    /// back or a sync error mustn't restart the sync: nothing would stop it again before iOS suspends the app, which
+    /// gets the app killed if the SDK is writing to its stores at that moment (0xdead10cc).
+    private var isPausedByApp = false
+    
     func resumeServices() async {
         MXLog.info("Resuming services")
+        isPausedByApp = false
         
         guard !hasEncounteredAuthError else {
             MXLog.warning("Ignoring request, this client has an unknown token.")
@@ -438,7 +444,7 @@ class ClientProxy: ClientProxyProtocol {
     @CancellableTask private var restartTask: Task<Void, Never>?
     
     private func restartServices() {
-        guard restartTask == nil else { return }
+        guard restartTask == nil, !isPausedByApp else { return }
         
         restartTask = Task { [weak self] in
             do {
@@ -455,6 +461,7 @@ class ClientProxy: ClientProxyProtocol {
     
     func pauseServices() async {
         MXLog.info("Pausing services")
+        isPausedByApp = true
         
         if restartTask != nil {
             restartTask = nil
@@ -1059,6 +1066,10 @@ class ClientProxy: ClientProxyProtocol {
             .sink { [weak self] reachability in
                 if reachability == .reachable {
                     Task {
+                        guard self?.isPausedByApp == false else {
+                            MXLog.info("The network is back but the app is paused, not resuming.")
+                            return
+                        }
                         await self?.resumeServices()
                     }
                 }

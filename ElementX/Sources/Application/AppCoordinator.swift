@@ -847,10 +847,13 @@ class AppCoordinator: AppCoordinatorProtocol, NotificationManagerDelegate, Secur
     }
     
     /// Pauses everything before a background task is marked as complete, which lets iOS suspend the app right away.
-    private func pauseBeforeSuspension() async {
+    ///
+    /// Stopping the sync returns while the SDK may still be saving the last response (matrix-rust-sdk#7302), such as new
+    /// room keys, and iOS kills the app when it's suspended in the middle of that (0xdead10cc). Nothing tells us when
+    /// the saving is done, so wait. `client.pause()` would close the stores under it instead, which can lose keys.
+    private func pauseBeforeSuspension(settleTime: Duration = .seconds(4)) async {
         await pauseClientServices(isBackgroundTask: true)
-        // Give writes that are under way a moment to finish (0xdead10cc).
-        try? await Task.sleep(for: .seconds(1))
+        try? await Task.sleep(for: settleTime)
     }
     
     private func resumeClientServices() async {
@@ -941,8 +944,7 @@ class AppCoordinator: AppCoordinatorProtocol, NotificationManagerDelegate, Secur
             try? await Task.sleep(for: .seconds(pauseAfter))
             guard let self, !Task.isCancelled, backgroundTask != nil else { return }
             MXLog.info("Pausing services before the background time runs out.")
-            await pauseClientServices(isBackgroundTask: true)
-            try? await Task.sleep(for: .seconds(2))
+            await pauseBeforeSuspension()
             guard !Task.isCancelled else { return }
             endActiveBackgroundTask()
         }
@@ -1027,7 +1029,8 @@ private extension AppCoordinator {
             
             Task { @MainActor in
                 self?.backgroundRefreshSyncObserver = nil
-                await self?.pauseBeforeSuspension()
+                // iOS only allows a few seconds once a task has expired.
+                await self?.pauseBeforeSuspension(settleTime: .seconds(2))
                 MXLog.info("Marking Background app refresh task as complete.")
                 task.setTaskCompleted(success: true)
             }

@@ -48,45 +48,50 @@ extension View {
     }
 }
 
-/// The settings row where the user picks their presence, with its colour next to each choice.
+/// The settings row where the user picks their presence: one pill per choice.
 struct BilliePresenceRow: View {
     @Binding var selection: BilliePresence
     
     var body: some View {
         ListRow(kind: .custom {
-            HStack(spacing: 0) {
+            VStack(alignment: .leading, spacing: 0) {
                 ListRowLabel.default(title: "Presence", icon: \.userProfile)
-                    .accessibilityHidden(true)
-                Spacer()
-                Menu {
-                    Picker("Presence", selection: $selection) {
-                        ForEach(BilliePresence.allCases, id: \.self) { option in
-                            Label { Text(option.title) } icon: { Image(uiImage: Self.menuIcon(option)) }
-                                .tag(option)
-                        }
-                    }
-                } label: {
-                    HStack(spacing: 8) {
-                        BilliePresenceDot(presence: selection, size: 12)
-                        Text(selection.title)
-                            .font(.compound.bodyLG)
-                        Image(systemName: "chevron.up.chevron.down")
-                            .font(.compound.bodySM)
-                    }
-                    .foregroundStyle(.compound.textSecondary)
-                    .contentShape(Rectangle())
+                    .accessibilityAddTraits(.isHeader)
+                
+                // Side by side, or stacked when the text is too large for that.
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 8) { pills }
+                    VStack(spacing: 8) { pills }
                 }
-                .accessibilityLabel("Presence")
-                .accessibilityValue(selection.title)
-                .padding(.trailing, ListRowPadding.horizontal)
+                .padding(.horizontal, ListRowPadding.horizontal)
+                .padding(.bottom, 12)
             }
         })
     }
     
-    /// Menus draw their icons in one colour unless the image keeps its own.
-    private static func menuIcon(_ presence: BilliePresence) -> UIImage {
-        let renderer = ImageRenderer(content: BilliePresenceDot(presence: presence, size: 12))
-        renderer.scale = 3
-        return (renderer.uiImage ?? UIImage()).withRenderingMode(.alwaysOriginal)
+    private var pills: some View {
+        ForEach(BilliePresence.allCases, id: \.self) { option in
+            let isSelected = option == selection
+            
+            Button { selection = option } label: {
+                HStack(spacing: 6) {
+                    BilliePresenceDot(presence: option, size: 10)
+                    Text(option.title)
+                        .font(isSelected ? .compound.bodyMDSemibold : .compound.bodyMD)
+                        .foregroundStyle(isSelected ? .compound.textPrimary : .compound.textSecondary)
+                        .fixedSize()
+                }
+                .padding(.horizontal, 10)
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .background(isSelected ? Color.compound.bgSubtlePrimary : .clear, in: Capsule())
+                .overlay {
+                    Capsule().strokeBorder(isSelected ? Color.compound.borderInteractivePrimary : .compound.borderInteractiveSecondary,
+                                           lineWidth: isSelected ? 1.5 : 1)
+                }
+                .contentShape(Capsule())
+            }
+            .buttonStyle(.plain) // Otherwise a tap anywhere in the row presses every pill.
+            .accessibilityAddTraits(isSelected ? .isSelected : [])
+        }
     }
 }
