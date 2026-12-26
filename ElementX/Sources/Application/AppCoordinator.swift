@@ -836,10 +836,25 @@ class AppCoordinator: AppCoordinatorProtocol, NotificationManagerDelegate, Secur
             return
         }
         
+        // Billie Chat X: media requests lock a store in the App Group too, and pausing the sync doesn't stop them.
+        // Not while coming to the foreground, as nothing would open the gate again.
+        if UIApplication.shared.applicationState == .background {
+            BillieMediaGate.shared.close()
+        }
+        
         await userSessionManager.pauseServices()
+        await BillieMediaGate.shared.finishRunning(timeout: .seconds(2))
+    }
+    
+    /// Pauses everything before a background task is marked as complete, which lets iOS suspend the app right away.
+    private func pauseBeforeSuspension() async {
+        await pauseClientServices(isBackgroundTask: true)
+        // Give writes that are under way a moment to finish (0xdead10cc).
+        try? await Task.sleep(for: .seconds(1))
     }
     
     private func resumeClientServices() async {
+        BillieMediaGate.shared.open()
         await userSessionManager.resumeServices()
     }
     
@@ -947,6 +962,7 @@ class AppCoordinator: AppCoordinatorProtocol, NotificationManagerDelegate, Secur
     @objc
     private func applicationDidBecomeActive() {
         MXLog.info("Application did become active")
+        BillieMediaGate.shared.open()
     }
     
     private func endActiveBackgroundTask() {
@@ -1010,7 +1026,8 @@ private extension AppCoordinator {
             MXLog.info("Background app refresh task is about to expire.")
             
             Task { @MainActor in
-                await self?.pauseClientServices(isBackgroundTask: true)
+                self?.backgroundRefreshSyncObserver = nil
+                await self?.pauseBeforeSuspension()
                 MXLog.info("Marking Background app refresh task as complete.")
                 task.setTaskCompleted(success: true)
             }
@@ -1040,11 +1057,12 @@ private extension AppCoordinator {
                 guard let self else { return }
                 MXLog.info("Background app refresh finished")
                 backgroundRefreshSyncObserver?.cancel()
+                backgroundRefreshSyncObserver = nil
                 
                 // Make sure we stop the sync loop, otherwise the ongoing request is immediately
                 // handled the next time the app refreshes, which can trigger timeout failures.
                 Task {
-                    await self.pauseClientServices(isBackgroundTask: true)
+                    await self.pauseBeforeSuspension()
                     MXLog.info("Marking Background app refresh task as complete.")
                     task.setTaskCompleted(success: true)
                 }
@@ -1114,6 +1132,11 @@ private extension AppCoordinator {
         // TaskHandle can't be awaited, so poll until every sweep finishes or is stopped on expiry.
         while userSessionManager.isSearchBackfillRunning {
             try? await Task.sleep(for: .seconds(1))
+        }
+        
+        // Not while another background task still needs the services, it pauses them itself.
+        if backgroundTask == nil, backgroundRefreshSyncObserver == nil {
+            await pauseBeforeSuspension()
         }
         
         MXLog.info("Marking search backfill task as complete.")

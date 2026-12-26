@@ -404,3 +404,77 @@ struct BillieExtensionAppTests {
         #expect(Bundle.appURL(containing: URL(filePath: "/Applications/Billie Chat X.app", directoryHint: .isDirectory)) == nil)
     }
 }
+
+@Suite(.timeLimit(.minutes(1)))
+struct BillieMediaGateTests {
+    private let gate = BillieMediaGate()
+    
+    private actor Counter {
+        private(set) var value = 0
+        func increment() -> Int {
+            value += 1
+            return value
+        }
+    }
+    
+    @Test
+    func requestsWaitWhileTheGateIsClosed() async throws {
+        let counter = Counter()
+        gate.close()
+        let request = Task { try await gate.run { await counter.increment() } }
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(await counter.value == 0)
+        
+        gate.open()
+        #expect(try await request.value == 1)
+    }
+    
+    @Test
+    func requestsUnderWayFinishBeforeSuspension() async throws {
+        let counter = Counter()
+        let request = Task {
+            try await gate.run {
+                try await Task.sleep(for: .milliseconds(300))
+                return await counter.increment()
+            }
+        }
+        try await Task.sleep(for: .milliseconds(100))
+        gate.close()
+        await gate.finishRunning(timeout: .seconds(20))
+        
+        #expect(await counter.value == 1)
+        #expect(try await request.value == 1)
+    }
+    
+    @Test
+    func slowRequestsStartAgainAfterReopening() async throws {
+        let counter = Counter()
+        let request = Task {
+            try await gate.run {
+                let attempt = await counter.increment()
+                if attempt == 1 { try await Task.sleep(for: .seconds(600)) }
+                return attempt
+            }
+        }
+        while await counter.value == 0 { try await Task.sleep(for: .milliseconds(10)) }
+        gate.close()
+        await gate.finishRunning(timeout: .milliseconds(100))
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(await counter.value == 1)
+        
+        gate.open()
+        #expect(try await request.value == 2)
+    }
+    
+    @Test
+    func failuresAreNotRetried() async {
+        let counter = Counter()
+        await #expect(throws: MediaLoaderError.self) {
+            try await gate.run {
+                _ = await counter.increment()
+                throw MediaLoaderError.missingClient
+            }
+        }
+        #expect(await counter.value == 1)
+    }
+}
