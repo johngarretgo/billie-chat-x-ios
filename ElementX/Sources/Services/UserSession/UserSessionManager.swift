@@ -326,6 +326,16 @@ final class UserSessionManager: UserSessionManagerProtocol {
         }
     }
     
+    func closeStoresForSuspension(quietTime: Duration, maximumWait: Duration) async {
+        // All at once, as iOS only allows a few seconds.
+        let tasks = sessionsSubject.value.map { userSession in
+            Task { await userSession.clientProxy.closeStoresForSuspension(quietTime: quietTime, maximumWait: maximumWait) }
+        }
+        for task in tasks {
+            await task.value
+        }
+    }
+    
     func configurePresence(_ presence: ClientProxyPresence, sendImmediately: Bool) async {
         for userSession in sessionsSubject.value {
             _ = await userSession.clientProxy.configurePresence(presence, sendImmediately: sendImmediately)

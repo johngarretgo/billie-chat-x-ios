@@ -34,6 +34,11 @@ class AppCoordinator: AppCoordinatorProtocol, NotificationManagerDelegate, Secur
     /// Billie Chat X: pauses the services before iOS's background time runs out.
     private var billieEarlyPauseTask: Task<Void, Never>?
     
+    /// Billie Chat X: from the moment the app starts coming to the foreground until it's in the background.
+    private var isInForeground = false
+    private var areServicesPaused = false
+    private var hasSearchBackfillExpired = false
+    
     private var backgroundRefreshSyncObserver: AnyCancellable?
     
     private var userSession: UserSessionProtocol? {
@@ -805,6 +810,12 @@ class AppCoordinator: AppCoordinatorProtocol, NotificationManagerDelegate, Secur
     }
     
     private func processInlineReply(_ replyText: String, roomID: String, threadRootEventID: String?, userSession: UserSessionProtocol) async {
+        // The databases are closed while the app is suspended. Pause again once the reply had time to go out.
+        if !isInForeground {
+            await resumeClientServices()
+            scheduleDelayedPauseServices()
+        }
+        
         guard case let .joined(roomProxy) = await userSession.clientProxy.roomForIdentifier(roomID) else {
             MXLog.error("Tried to reply in an unjoined room: \(roomID)")
             return
@@ -831,34 +842,48 @@ class AppCoordinator: AppCoordinatorProtocol, NotificationManagerDelegate, Secur
     // MARK: - Application State
     
     private func pauseClientServices(isBackgroundTask: Bool) async {
-        if isBackgroundTask, UIApplication.shared.applicationState == .active {
-            // Attempt to pause the background task services cleanly, only if the app not already running
+        // Attempt to pause the background task services cleanly, only if the app not already running.
+        // Billie Chat X: from the moment it starts coming to the foreground, not only once it's active, and not in the
+        // middle of a call, which keeps the app awake and needs the services to hear the other person hang up.
+        if isBackgroundTask, isInForeground || UIApplication.shared.applicationState == .active || BillieDirectCalls.shared.isConnected {
             return
         }
         
+        areServicesPaused = true
+        
         // Billie Chat X: media requests lock a store in the App Group too, and pausing the sync doesn't stop them.
         // Not while coming to the foreground, as nothing would open the gate again.
-        if UIApplication.shared.applicationState == .background {
+        if !isInForeground {
             BillieMediaGate.shared.close()
+            await BillieMediaGate.shared.finishRunning(timeout: .seconds(2))
+            guard areServicesPaused else { return }
         }
         
         await userSessionManager.pauseServices()
-        await BillieMediaGate.shared.finishRunning(timeout: .seconds(2))
     }
     
     /// Pauses everything before a background task is marked as complete, which lets iOS suspend the app right away.
     ///
-    /// Stopping the sync returns while the SDK may still be saving the last response (matrix-rust-sdk#7302), such as new
-    /// room keys, and iOS kills the app when it's suspended in the middle of that (0xdead10cc). Nothing tells us when
-    /// the saving is done, so wait. `client.pause()` would close the stores under it instead, which can lose keys.
-    private func pauseBeforeSuspension(settleTime: Duration = .seconds(4)) async {
+    /// iOS kills the app when it's suspended while writing to a database in the App Group (0xdead10cc). It also wakes a
+    /// suspended app for a moment now and then, and the SDK may use that to write again: build 55 was killed 25 minutes
+    /// after a clean pause, renewing the lock on the event cache. So the databases are closed, once the last sync
+    /// response is saved, and opened again by `resumeClientServices`.
+    /// - Parameter isExpiring: Whether the task has expired, after which iOS only allows a few seconds.
+    private func pauseBeforeSuspension(isExpiring: Bool = false) async {
         await pauseClientServices(isBackgroundTask: true)
-        try? await Task.sleep(for: settleTime)
+        guard areServicesPaused, !isInForeground else { return }
+        await userSessionManager.closeStoresForSuspension(quietTime: isExpiring ? .seconds(1) : .seconds(2),
+                                                          maximumWait: isExpiring ? .seconds(2.5) : .seconds(6))
     }
     
     private func resumeClientServices() async {
-        BillieMediaGate.shared.open()
+        areServicesPaused = false
         await userSessionManager.resumeServices()
+        
+        // Only now, media requests would fail while the databases are closed.
+        if !areServicesPaused {
+            BillieMediaGate.shared.open()
+        }
     }
     
     private func observeApplicationState() {
@@ -905,6 +930,7 @@ class AppCoordinator: AppCoordinatorProtocol, NotificationManagerDelegate, Secur
     @objc
     private func applicationDidEnterBackground() {
         MXLog.info("Application did enter background")
+        isInForeground = false
         
         scheduleDelayedPauseServices()
         scheduleBackgroundAppRefresh()
@@ -928,7 +954,7 @@ class AppCoordinator: AppCoordinatorProtocol, NotificationManagerDelegate, Secur
             // `backgroundTask` will be eventually released in `endActiveBackgroundTask`
             // https://sentry.tools.element.io/organizations/element/issues/4477794/events/9cfd04e4d045440f87498809cf718de5/
             Task { @MainActor in
-                await self.pauseClientServices(isBackgroundTask: true)
+                await self.pauseBeforeSuspension(isExpiring: true)
                 self.endActiveBackgroundTask()
             }
         }
@@ -942,10 +968,23 @@ class AppCoordinator: AppCoordinatorProtocol, NotificationManagerDelegate, Secur
         billieEarlyPauseTask?.cancel()
         billieEarlyPauseTask = Task { @MainActor [weak self] in
             try? await Task.sleep(for: .seconds(pauseAfter))
+            
+            // A call keeps the app awake without a background task. Get a new one to pause with when it ends.
+            while BillieDirectCalls.shared.isConnected, !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(1))
+                guard let self, !Task.isCancelled else { return }
+                if !BillieDirectCalls.shared.isConnected, backgroundTask == nil {
+                    return scheduleDelayedPauseServices()
+                }
+            }
+            
             guard let self, !Task.isCancelled, backgroundTask != nil else { return }
             MXLog.info("Pausing services before the background time runs out.")
             await pauseBeforeSuspension()
             guard !Task.isCancelled else { return }
+            
+            // A reply from a notification may have resumed them meanwhile. The task's expiry pauses them again.
+            guard areServicesPaused else { return }
             endActiveBackgroundTask()
         }
     }
@@ -953,6 +992,7 @@ class AppCoordinator: AppCoordinatorProtocol, NotificationManagerDelegate, Secur
     @objc
     private func applicationWillEnterForeground() {
         MXLog.info("Application will enter foreground")
+        isInForeground = true
         billieEarlyPauseTask?.cancel()
         billieEarlyPauseTask = nil
         endActiveBackgroundTask()
@@ -964,7 +1004,12 @@ class AppCoordinator: AppCoordinatorProtocol, NotificationManagerDelegate, Secur
     @objc
     private func applicationDidBecomeActive() {
         MXLog.info("Application did become active")
-        BillieMediaGate.shared.open()
+        isInForeground = true
+        
+        // The app can't work with the services paused, so make sure whatever happened on the way here.
+        if areServicesPaused {
+            Task { await resumeClientServices() }
+        }
     }
     
     private func endActiveBackgroundTask() {
@@ -1030,7 +1075,7 @@ private extension AppCoordinator {
             Task { @MainActor in
                 self?.backgroundRefreshSyncObserver = nil
                 // iOS only allows a few seconds once a task has expired.
-                await self?.pauseBeforeSuspension(settleTime: .seconds(2))
+                await self?.pauseBeforeSuspension(isExpiring: true)
                 MXLog.info("Marking Background app refresh task as complete.")
                 task.setTaskCompleted(success: true)
             }
@@ -1127,7 +1172,17 @@ private extension AppCoordinator {
         
         task.expirationHandler = { @Sendable [weak self] in
             MXLog.info("Search backfill task is about to expire.")
-            Task { @MainActor in self?.userSessionManager.stopSearchBackfill() }
+            Task { @MainActor in
+                self?.hasSearchBackfillExpired = true
+                self?.userSessionManager.stopSearchBackfill()
+            }
+        }
+        
+        // The databases are closed while the app is suspended.
+        hasSearchBackfillExpired = false
+        if !isInForeground {
+            await userSessionManager.configurePresence(.offline, sendImmediately: false)
+            await resumeClientServices()
         }
         
         userSessionManager.startSearchBackfill(strategy: .background)
@@ -1139,7 +1194,7 @@ private extension AppCoordinator {
         
         // Not while another background task still needs the services, it pauses them itself.
         if backgroundTask == nil, backgroundRefreshSyncObserver == nil {
-            await pauseBeforeSuspension()
+            await pauseBeforeSuspension(isExpiring: hasSearchBackfillExpired)
         }
         
         MXLog.info("Marking search backfill task as complete.")

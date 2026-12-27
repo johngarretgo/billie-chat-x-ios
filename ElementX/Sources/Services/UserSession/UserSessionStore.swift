@@ -82,7 +82,7 @@ class UserSessionStore: UserSessionStoreProtocol {
             let session = try client.session()
             let userID = try client.userId()
             let userSettings = appHooks.userSessionHook.configure(appSettings.userSettings(for: userID), forHomeserver: client.homeserver())
-            let clientProxy = try await setupProxyForClient(client, userSettings: userSettings)
+            let clientProxy = try await setupProxyForClient(client, sessionDirectories: sessionDirectories, userSettings: userSettings)
             
             keychainController.setRestorationToken(RestorationToken(session: session,
                                                                     sessionDirectories: sessionDirectories,
@@ -161,7 +161,7 @@ class UserSessionStore: UserSessionStoreProtocol {
                 targetContext.update()
             }
             
-            return try await .success(setupProxyForClient(client, userSettings: userSettings))
+            return try await .success(setupProxyForClient(client, sessionDirectories: credentials.restorationToken.sessionDirectories, userSettings: userSettings))
         } catch UserSessionStoreError.failedSettingUpClientProxy(let error) {
             // If this has failed, there is likely something wrong with the creation of the sync service
             // There is nothing we can do, but at the same time we don't want the user to the get logged out
@@ -173,9 +173,10 @@ class UserSessionStore: UserSessionStoreProtocol {
         }
     }
     
-    private func setupProxyForClient(_ client: ClientProtocol, userSettings: UserSettings) async throws -> ClientProxyProtocol {
+    private func setupProxyForClient(_ client: ClientProtocol, sessionDirectories: SessionDirectories, userSettings: UserSettings) async throws -> ClientProxyProtocol {
         do {
             return try await ClientProxy(client: client,
+                                         sessionDirectories: sessionDirectories,
                                          networkMonitor: networkMonitor,
                                          userSettings: userSettings,
                                          analyticsService: analyticsService)

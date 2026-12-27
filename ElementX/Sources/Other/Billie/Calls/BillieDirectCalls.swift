@@ -60,6 +60,11 @@ final class BillieDirectCalls {
     private var refreshTask: Task<Void, Never>?
     private var isNegotiating = false
 
+    /// The app stays awake in the background during a connected call.
+    var isConnected: Bool {
+        if case .connected = call?.phase { true } else { false }
+    }
+
     // MARK: - Setup
 
     func configure(ownUserID: String, rooms: @escaping () -> [Room], room: @escaping (String) -> Room?) {

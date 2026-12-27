@@ -153,10 +153,12 @@ class ClientProxy: ClientProxyProtocol {
     private let sendQueueStatusSubject = CurrentValueSubject<Bool, Never>(false)
     
     init(client: ClientProtocol,
+         sessionDirectories: SessionDirectories? = nil,
          networkMonitor: NetworkMonitorProtocol,
          userSettings: UserSettings,
          analyticsService: AnalyticsServiceProtocol) async throws {
         self.client = client
+        storeActivity = BillieStoreActivity(directories: sessionDirectories.map { [$0.dataDirectory, $0.cacheDirectory] } ?? [])
         self.networkMonitor = networkMonitor
         self.userSettings = userSettings
         self.analyticsService = analyticsService
@@ -424,12 +426,19 @@ class ClientProxy: ClientProxyProtocol {
     /// gets the app killed if the SDK is writing to its stores at that moment (0xdead10cc).
     private var isPausedByApp = false
     
+    private let storeActivity: BillieStoreActivity
+    
+    /// Billie Chat X: whether the SDK's databases are closed, in which case every request that needs them fails.
+    private var areStoresClosed = false
+    
     func resumeServices() async {
         MXLog.info("Resuming services")
         isPausedByApp = false
         
         guard !hasEncounteredAuthError else {
             MXLog.warning("Ignoring request, this client has an unknown token.")
+            await serviceStateTask?.value
+            await reopenStores() // Signing out needs them.
             return
         }
         
@@ -468,6 +477,52 @@ class ClientProxy: ClientProxyProtocol {
         }
         
         await transitionServices(to: .suspended).value
+    }
+    
+    func closeStoresForSuspension(quietTime: Duration, maximumWait: Duration) async {
+        guard isPausedByApp else { return }
+        
+        // In the same queue as pausing and resuming, so that resuming always comes after and opens them again.
+        let previousTask = serviceStateTask
+        let task = Task { [weak self] in
+            await previousTask?.value
+            guard let self, !areStoresClosed else { return }
+            
+            // Resuming ends the wait early, someone may be looking at the app.
+            guard await storeActivity.waitUntilQuiet(quietTime: quietTime, maximumWait: maximumWait, shouldContinue: { self.isPausedByApp }),
+                  isPausedByApp else {
+                MXLog.info("Leaving the stores open.")
+                return
+            }
+            
+            areStoresClosed = true
+            do {
+                try await client.pause()
+                // The SDK drops its last connections on another thread, right after.
+                try? await Task.sleep(for: .milliseconds(300))
+                MXLog.info("Closed the stores.")
+            } catch {
+                MXLog.error("Failed closing the stores: \(error)")
+            }
+        }
+        serviceStateTask = task
+        await task.value
+    }
+    
+    private func reopenStores() async {
+        guard areStoresClosed else { return }
+        
+        for attempt in 1...5 {
+            do {
+                try await client.resume()
+                areStoresClosed = false
+                MXLog.info("Opened the stores.")
+                return
+            } catch {
+                MXLog.error("Failed opening the stores, attempt \(attempt): \(error)")
+                try? await Task.sleep(for: .milliseconds(200))
+            }
+        }
     }
     
     func startSearchBackfill(strategy: SearchBackfillStrategy) {
@@ -1161,6 +1216,8 @@ class ClientProxy: ClientProxyProtocol {
     private func reconcileServiceState() async {
         switch desiredServiceState {
         case .running(let offline):
+            await reopenStores()
+            
             if userSettings.app.clientPausingAndResumingEnabled {
                 do {
                     MXLog.info("Resuming client")

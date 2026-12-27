@@ -78,7 +78,14 @@ protocol UserSessionManagerProtocol: AnyObject {
     func resumeServices() async
     /// Pauses every live session's services.
     func pauseServices() async
+    
+    /// Billie Chat X: see `ClientProxyProtocol.closeStoresForSuspension`.
+    func closeStoresForSuspension(quietTime: Duration, maximumWait: Duration) async
     func configurePresence(_ presence: ClientProxyPresence, sendImmediately: Bool) async
     func startSearchBackfill(strategy: SearchBackfillStrategy)
     func stopSearchBackfill()
+}
+
+extension UserSessionManagerProtocol {
+    func closeStoresForSuspension(quietTime: Duration, maximumWait: Duration) async { }
 }

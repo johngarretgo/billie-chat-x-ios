@@ -463,4 +463,133 @@ struct BilliePauseTests {
         try await Task.sleep(for: .milliseconds(300))
         #expect(syncService.startCallsCount == startsBefore + 2)
     }
+    
+    /// Even an app paused cleanly was killed when iOS woke it for a moment, so its databases must be closed.
+    @Test
+    func theStoresCloseForSuspensionAndOpenBeforeTheSyncStarts() async throws {
+        let (clientProxy, client, syncService) = try await makeClientProxy()
+        var events = [String]()
+        client.pauseClosure = { events.append("close") }
+        client.resumeClosure = { events.append("open") }
+        syncService.startClosure = { events.append("start") }
+        syncService.stopClosure = { events.append("stop") }
+        
+        // Running: must never close them.
+        await clientProxy.resumeServices()
+        await clientProxy.closeStoresForSuspension(quietTime: .zero, maximumWait: .seconds(1))
+        #expect(events == ["start"])
+        
+        // Pausing alone (as when signing out) leaves them open.
+        await clientProxy.pauseServices()
+        #expect(events == ["start", "stop"])
+        
+        await clientProxy.closeStoresForSuspension(quietTime: .zero, maximumWait: .seconds(1))
+        await clientProxy.closeStoresForSuspension(quietTime: .zero, maximumWait: .seconds(1))
+        #expect(events == ["start", "stop", "close"])
+        
+        await clientProxy.resumeServices()
+        #expect(events == ["start", "stop", "close", "open", "start"])
+    }
+    
+    @Test
+    func comingBackWhileWaitingLeavesTheStoresOpen() async throws {
+        let (clientProxy, client, _) = try await makeClientProxy()
+        await clientProxy.resumeServices()
+        await clientProxy.pauseServices()
+        
+        async let closing: Void = clientProxy.closeStoresForSuspension(quietTime: .seconds(5), maximumWait: .seconds(10))
+        try await Task.sleep(for: .milliseconds(200))
+        let start = ContinuousClock.now
+        await clientProxy.resumeServices()
+        #expect(ContinuousClock.now - start < .seconds(1))
+        await closing
+        #expect(!client.pauseCalled)
+    }
+    
+    @Test
+    func theStoresAreQuietOnlyOnceTheKeysAndRoomsAreSaved() async throws {
+        let directory = URL.temporaryDirectory.appending(component: UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let crypto = directory.appending(component: "matrix-sdk-crypto.sqlite3-wal")
+        let eventCache = directory.appending(component: "matrix-sdk-event-cache.sqlite3-wal")
+        try Data([0]).write(to: crypto)
+        try Data([0]).write(to: eventCache)
+        let activity = BillieStoreActivity(directories: [directory])
+        
+        // Overwrites in place, as SQLite does: the size stays the same.
+        func keepWriting(to url: URL) -> Task<Void, Error> {
+            Task.detached {
+                let handle = try FileHandle(forWritingTo: url)
+                while !Task.isCancelled {
+                    try handle.seek(toOffset: 0)
+                    try handle.write(contentsOf: Data([1]))
+                    try? await Task.sleep(for: .milliseconds(50))
+                }
+            }
+        }
+        
+        let cryptoWrites = keepWriting(to: crypto)
+        #expect(await !activity.waitUntilQuiet(quietTime: .milliseconds(500), maximumWait: .seconds(1.5)) { true })
+        cryptoWrites.cancel()
+        
+        // The lock on the event cache can be renewed for good, that mustn't stop the stores from closing.
+        let eventCacheWrites = keepWriting(to: eventCache)
+        #expect(await activity.waitUntilQuiet(quietTime: .milliseconds(500), maximumWait: .seconds(3)) { true })
+        eventCacheWrites.cancel()
+    }
+    
+    /// With the real SDK: closed databases refuse to be used, and work again once they're opened.
+    @Test
+    func theSDKReleasesItsDatabasesWhilePaused() async throws {
+        let directory = URL.temporaryDirectory.appending(component: UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let path = directory.path(percentEncoded: false)
+        let client = try await ClientBuilder()
+            .sqliteStore(config: .init(dataPath: path, cachePath: path))
+            .crossProcessLockConfig(crossProcessLockConfig: .singleProcess)
+            .homeserverUrl(url: "http://127.0.0.1:1")
+            .build()
+        
+        func openDatabases() -> [String] {
+            (0..<1024).compactMap { descriptor in
+                var buffer = [CChar](repeating: 0, count: Int(MAXPATHLEN))
+                guard fcntl(Int32(descriptor), F_GETPATH, &buffer) != -1 else { return nil }
+                let file = String(cString: buffer)
+                return file.contains(directory.lastPathComponent) ? file : nil
+            }
+        }
+        
+        #expect(!openDatabases().isEmpty)
+        #expect(try await client.getStoreSizes().stateStore != nil)
+        
+        // The last connections are dropped on another thread, right after.
+        try await client.pause()
+        let start = ContinuousClock.now
+        while !openDatabases().isEmpty, ContinuousClock.now - start < .seconds(3) {
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        #expect(openDatabases().isEmpty)
+        #expect(ContinuousClock.now - start < .milliseconds(300))
+        #expect(try await client.getStoreSizes().stateStore == nil)
+        
+        try await client.resume()
+        #expect(!openDatabases().isEmpty)
+        #expect(try await client.getStoreSizes().stateStore != nil)
+    }
+    
+    private func makeClientProxy() async throws -> (ClientProxy, ClientSDKMock, SyncServiceSDKMock) {
+        let syncService = SyncServiceSDKMock(.init())
+        let client = ClientSDKMock(.init(userID: "@alice:matrix.org"))
+        client.syncServiceReturnValue = SyncServiceBuilderSDKMock(.init(syncService: syncService))
+        let networkMonitor = NetworkMonitorMock(.init())
+        let clientProxy = try await ClientProxy(client: client,
+                                                networkMonitor: networkMonitor,
+                                                userSettings: .mock(),
+                                                analyticsService: AnalyticsServiceMock(.init()))
+        // The network monitor's first value starts the sync by itself.
+        try await Task.sleep(for: .milliseconds(300))
+        return (clientProxy, client, syncService)
+    }
 }

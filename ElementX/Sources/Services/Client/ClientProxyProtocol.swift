@@ -194,6 +194,10 @@ protocol ClientProxyProtocol: AnyObject {
     
     func pauseServices() async
     
+    /// Billie Chat X: closes the SDK's databases until the services are resumed, so that nothing can write to them while
+    /// iOS suspends the app or briefly wakes it. Does nothing unless the services are paused.
+    func closeStoresForSuspension(quietTime: Duration, maximumWait: Duration) async
+    
     func startSearchBackfill(strategy: SearchBackfillStrategy)
     
     func stopSearchBackfill()
@@ -352,4 +356,8 @@ nonisolated extension URLPreview {
         // An invalid image shouldn't discard the rest of the preview.
         imageURL = try? container.decodeIfPresent(URL.self, forKey: .imageURL)
     }
+}
+
+extension ClientProxyProtocol {
+    func closeStoresForSuspension(quietTime: Duration, maximumWait: Duration) async { }
 }
