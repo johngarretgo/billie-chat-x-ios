@@ -23,7 +23,7 @@ enum BillieProfileAction: String {
     }
 }
 
-/// Billie Chat X for Mac: the profile picture's menu, like Billie Chat's: status message, presence, profile, linking a
+/// Billie Chat X for Mac: the profile picture's menu, like Billie Chat's: presence, profile, linking a
 /// device, settings and signing out.
 struct BillieProfileMenu: View {
     let profile: UserProfile
@@ -64,7 +64,6 @@ struct BillieProfileMenu: View {
         .frame(width: 320)
         .background(Color.compound.bgCanvasDefault.ignoresSafeArea())
         .presentationCompactAdaptation(.popover)
-        .task { await BillieStatusMessage.shared.load() }
     }
     
     // MARK: - Header
@@ -82,12 +81,7 @@ struct BillieProfileMenu: View {
                                 .padding(3)
                                 .background(Circle().fill(Color.compound.bgCanvasDefault))
                         }
-                    if rail.sharesPresence {
-                        BillieStatusMessageField()
-                            .padding(.bottom, 2)
-                    } else {
-                        Spacer(minLength: 0)
-                    }
+                    Spacer(minLength: 0)
                 }
                 .padding(.horizontal, 12)
                 .padding(.top, bannerHeight - avatarSize * 0.55)
@@ -200,73 +194,6 @@ private struct BillieCardRowStyle: ButtonStyle {
                 .background(RoundedRectangle(cornerRadius: 9)
                     .fill(isHovered || configuration.isPressed ? Color.compound.bgSubtlePrimary : .clear))
                 .onHover { isHovered = $0 }
-        }
-    }
-}
-
-/// "What's on your mind?": Return or the tick saves, × removes the message.
-private struct BillieStatusMessageField: View {
-    @State private var status = BillieStatusMessage.shared
-    @State private var draft = BillieStatusMessage.shared.text
-    @State private var isSaving = false
-    @State private var hasFailed = false
-    @Environment(\.colorScheme) private var colorScheme
-    
-    private var hasChanges: Bool { draft.trimmingCharacters(in: .whitespacesAndNewlines) != status.text }
-    
-    var body: some View {
-        HStack(spacing: 6) {
-            TextField("What’s on your mind?", text: $draft)
-                .textFieldStyle(.plain)
-                .font(.compound.bodySM)
-                .foregroundStyle(.compound.textPrimary)
-                .submitLabel(.done)
-                .onSubmit { save(draft) }
-                .disabled(isSaving)
-            if isSaving {
-                ProgressView().controlSize(.mini)
-            } else if hasChanges {
-                button(\.check, label: L10n.actionSave) { save(draft) }
-            } else if !status.text.isEmpty {
-                button(\.close, label: "Clear status message") { save("") }
-            }
-        }
-        .padding(.horizontal, 12)
-        .frame(height: 36)
-        .background(RoundedRectangle(cornerRadius: 12)
-            .fill(colorScheme == .dark ? Color.compound.bgSubtlePrimary : .compound.bgCanvasDefault)
-            .shadow(color: .black.opacity(0.16), radius: 3, y: 1))
-        .overlay {
-            if hasFailed {
-                RoundedRectangle(cornerRadius: 12).stroke(Color.compound.borderCriticalPrimary, lineWidth: 1)
-            }
-        }
-        .help(hasFailed ? "Couldn’t save your status message. Try again." : "")
-        .onChange(of: status.text) { oldValue, newValue in
-            // Loaded, or changed in another app; keep what's being typed.
-            if draft == oldValue { draft = newValue }
-        }
-    }
-    
-    private func button(_ icon: KeyPath<CompoundIcons, Image>, label: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            CompoundIcon(icon, size: .xSmall, relativeTo: .compound.bodySM)
-                .foregroundStyle(.compound.iconSecondary)
-                .padding(4)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(label)
-        .help(label)
-    }
-    
-    private func save(_ text: String) {
-        guard !isSaving else { return }
-        isSaving = true
-        Task {
-            hasFailed = await !status.save(text)
-            if !hasFailed { draft = status.text }
-            isSaving = false
         }
     }
 }
