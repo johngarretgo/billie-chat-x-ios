@@ -49,14 +49,14 @@ struct TimelineItemMenuActionProvider {
         
         if item.canBeRepliedTo, canCurrentUserSendMessage {
             if let messageItem = item as? EventBasedMessageTimelineItemProtocol {
-                // If threads are enabled we will have the dedicated `replyInThread` action
-                // so there is no need to make the normal reply use the thread.
                 actions.append(.reply(isThread: messageItem.properties.isThreaded))
             } else {
                 actions.append(.reply(isThread: false))
             }
             
-            if areThreadsEnabled, !timelineKind.isThread {
+            // Billie Chat X: on a message that's already in a thread, the reply above goes to that thread
+            // and has the same name. Tapping the thread's name on the message opens the thread.
+            if areThreadsEnabled, !timelineKind.isThread, !actions.contains(.reply(isThread: true)) {
                 actions.append(.replyInThread)
             }
         }

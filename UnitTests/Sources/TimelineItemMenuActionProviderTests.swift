@@ -91,6 +91,20 @@ struct TimelineItemMenuActionProviderTests {
         #expect(!hasForward)
     }
     
+    /// Billie Chat X: both replies on a thread message had the name "Reply in thread".
+    @Test
+    func threadMessageHasOneReplyInThread() throws {
+        var threadedItem = makeTextItem()
+        threadedItem.properties.isThreaded = true
+        let threadedActions = try #require(makeActions(for: threadedItem)).actions
+        #expect(threadedActions.contains(.reply(isThread: true)))
+        #expect(!threadedActions.contains(.replyInThread))
+        
+        let actions = try #require(makeActions(for: makeTextItem())).actions
+        #expect(actions.contains(.reply(isThread: false)))
+        #expect(actions.contains(.replyInThread))
+    }
+    
     // MARK: - Helpers
     
     private func makeTextItem(id: TimelineItemIdentifier = .randomEvent) -> TextRoomTimelineItem {
