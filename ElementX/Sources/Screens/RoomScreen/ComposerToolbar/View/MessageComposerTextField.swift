@@ -86,6 +86,9 @@ private struct UITextViewWrapper: UIViewRepresentable {
         // https://github.com/element-hq/element-x-ios/issues/1786
         if ProcessInfo.processInfo.isiOSAppOnMac {
             textView.autocorrectionType = .no
+        } else {
+            // Billie Chat X: long-pressing a mention lifted it to drag, which left a grey box over it.
+            textView.textDragInteraction?.isEnabled = false
         }
         
         textView.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
@@ -189,6 +192,25 @@ private struct UITextViewWrapper: UIViewRepresentable {
         
         func textView(_ textView: UITextView, didReceivePasteWith providers: [NSItemProvider]) {
             pasteHandler(providers)
+        }
+        
+        /// Billie Chat X: a mention is a matrix.to link, so a tap on one opened the browser, or Element X
+        /// where that is installed. While writing, a tap only places the cursor after it.
+        func textView(_ textView: UITextView, primaryActionFor textItem: UITextItem, defaultAction: UIAction) -> UIAction? {
+            guard case .link = textItem.content else { return defaultAction }
+            let end = NSMaxRange(textItem.range)
+            return UIAction { [weak textView] _ in
+                guard let textView, end <= textView.attributedText.length else { return }
+                textView.becomeFirstResponder()
+                textView.selectedRange = NSRange(location: end, length: 0)
+            }
+        }
+        
+        func textView(_ textView: UITextView, menuConfigurationFor textItem: UITextItem, defaultMenu: UIMenu) -> UITextItem.MenuConfiguration? {
+            if case .link = textItem.content {
+                return nil
+            }
+            return .init(menu: defaultMenu)
         }
         
         func textViewDidChangeSelection(_ textView: UITextView) {
